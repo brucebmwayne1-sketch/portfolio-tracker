@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Portfolio Tracker Pro</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='40' fill='none' stroke='%233b82f6' stroke-width='14'/><path d='M50 10 A40 40 0 0 1 90 50' fill='none' stroke='%238b5cf6' stroke-width='14'/></svg>">
+
+    <!-- Pinned library versions, so an outside update can't break the site -->
+    <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: {
+                fontFamily: { sans: ['Inter', 'sans-serif'] },
+                colors: { fin: { bg: 'var(--fin-bg)', panel: 'var(--fin-panel)', panelHover: 'var(--fin-panel-hover)', border: 'var(--fin-border)', text: 'var(--fin-text)', muted: 'var(--fin-muted)', inputHover: 'var(--fin-input-hover)' } },
+                animation: { 'fade-in-up': 'fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards', 'mesh-spin': 'meshSpin 30s linear infinite' },
+                keyframes: {
+                    fadeInUp: { '0%': { opacity: '0', transform: 'translateY(20px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
+                    meshSpin: { '0%': { transform: 'rotate(0deg) scale(1.5)' }, '100%': { transform: 'rotate(360deg) scale(1.5)' } }
+                }
+            } }
+        }
+    </script>
+    <style>
+        :root {
+            --fin-bg: #fafafa; --fin-panel: rgba(255,255,255,0.7); --fin-panel-hover: rgba(244,244,245,0.8);
+            --fin-border: rgba(0,0,0,0.08); --fin-text: #09090b; --fin-muted: #71717a;
+            --fin-input-hover: rgba(0,0,0,0.03); --fin-input-focus: #ffffff; --glass-blur: blur(20px);
+            --modal-bg: rgba(255,255,255,0.96);
+        }
+        .dark {
+            --fin-bg: #000000; --fin-panel: rgba(10,10,12,0.6); --fin-panel-hover: rgba(24,24,27,0.6);
+            --fin-border: rgba(255,255,255,0.07); --fin-text: #ededed; --fin-muted: #8b8b93;
+            --fin-input-hover: rgba(255,255,255,0.04); --fin-input-focus: rgba(255,255,255,0.07); --glass-blur: blur(32px);
+            --modal-bg: rgba(16,16,19,0.96);
+        }
+        body { background-color: var(--fin-bg); color: var(--fin-text); min-height: 100vh; transition: background-color .5s ease, color .5s ease; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+        .ambient-glow { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity 1s ease; }
+        .dark .ambient-glow { opacity: 1; }
+        .ambient-blob-1 { position: absolute; top: -10%; left: -10%; width: 50vw; height: 50vw; background: radial-gradient(circle, rgba(59,130,246,0.15) 0%, transparent 60%); mix-blend-mode: screen; filter: blur(60px); }
+        .ambient-blob-2 { position: absolute; bottom: -20%; right: -10%; width: 60vw; height: 60vw; background: radial-gradient(circle, rgba(139,92,246,0.1) 0%, transparent 60%); mix-blend-mode: screen; filter: blur(80px); }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+
+        .input-seamless { background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 4px 8px; margin: -5px -9px; transition: all .3s cubic-bezier(0.16,1,0.3,1); outline: none; width: 100%; color: inherit; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+        .input-seamless:hover { background: var(--fin-input-hover); border-color: var(--fin-border); }
+        .input-seamless:focus { background: var(--fin-input-focus); border-color: rgba(59,130,246,0.5); box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+        .input-target { background: var(--fin-input-hover); border: 1px solid var(--fin-border); border-radius: 6px; padding: 2px 6px; width: 48px; text-align: center; outline: none; color: var(--fin-text); font-weight: 600; }
+        .input-target:focus { border-color: #3b82f6; }
+        input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type="number"] { -moz-appearance: textfield; }
+
+        .pill-toggle { background: var(--fin-panel); border: 1px solid var(--fin-border); padding: 4px; border-radius: 9999px; display: inline-flex; position: relative; backdrop-filter: var(--glass-blur); }
+        .pill-btn { padding: 8px 20px; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; border-radius: 9999px; transition: color .4s; color: var(--fin-muted); position: relative; z-index: 10; cursor: pointer; }
+        .pill-btn.active { color: #fff; }
+        .dark .pill-btn.active { color: #000; }
+        .pill-bg { position: absolute; top: 4px; bottom: 4px; width: calc(50% - 4px); background: #000; border-radius: 9999px; transition: transform .4s cubic-bezier(0.16,1,0.3,1); z-index: 1; }
+        .dark .pill-bg { background: #fff; }
+
+        .seg { display: inline-flex; background: var(--fin-input-hover); border: 1px solid var(--fin-border); border-radius: 9999px; padding: 3px; gap: 2px; }
+        .seg button { padding: 5px 12px; border-radius: 9999px; font-size: 11px; font-weight: 700; color: var(--fin-muted); transition: all .25s; }
+        .seg button.on { background: var(--fin-text); color: var(--fin-bg); }
+
+        .sleeve-guideline { position: absolute; left: -18px; top: 0; bottom: 0; width: 1px; background: linear-gradient(to bottom, var(--fin-border) 0%, rgba(249,115,22,0.4) 50%, var(--fin-border) 100%); opacity: .5; }
+        .drag-handle { cursor: grab; opacity: 0; transition: opacity .3s; color: var(--fin-muted); }
+        .group:hover .drag-handle { opacity: .5; }
+        .dragging { opacity: .3; }
+        .drop-target { outline: 2px dashed rgba(59,130,246,0.5); outline-offset: 6px; border-radius: 24px; }
+
+        /* Row actions: hover-reveal with a mouse, always visible on touch screens */
+        .row-action { opacity: 0; transition: opacity .2s; }
+        .group:hover .row-action, .row-action:focus { opacity: 1; }
+        .hover-reveal { opacity: 0; transition: opacity .3s; }
+        .group:hover .hover-reveal { opacity: 1; }
+        @media (hover: none) { .row-action, .hover-reveal { opacity: 1 !important; } .drag-handle { display: none !important; } }
+
+        #toast { position: fixed; bottom: 32px; right: 32px; left: auto; background: rgba(10,10,12,0.9); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 12px 20px; border-radius: 9999px; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 12px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); transform: translateY(120px); opacity: 0; transition: all .45s cubic-bezier(0.16,1,0.3,1); z-index: 1000; backdrop-filter: blur(20px); max-width: calc(100vw - 32px); }
+        #toast.show { transform: translateY(0); opacity: 1; }
+        #toast button { color: #60a5fa; font-weight: 700; }
+        @media (max-width: 640px) { #toast { right: 16px; left: 16px; bottom: 16px; border-radius: 18px; } }
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; z-index: 500; padding: 16px; }
+        .modal-overlay.active { display: flex; }
+        .modal-content { background: var(--modal-bg); border: 1px solid var(--fin-border); border-radius: 28px; width: 100%; max-width: 460px; padding: 32px; box-shadow: 0 30px 60px -15px rgba(0,0,0,0.5); max-height: calc(100vh - 32px); overflow-y: auto; }
+        .modal-input { width: 100%; background: var(--fin-input-hover); border: 1px solid var(--fin-border); border-radius: 12px; padding: 11px 14px; color: var(--fin-text); font-size: 14px; outline: none; font-weight: 500; }
+        .modal-input:focus { border-color: #3b82f6; }
+        select.modal-input option, select option { background: var(--fin-bg); color: var(--fin-text); }
+        .lbl { display: block; font-size: 11px; font-weight: 700; color: var(--fin-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: .06em; }
+        .btn-primary { padding: 11px 22px; border-radius: 9999px; font-size: 14px; font-weight: 600; color: #fff; background: #2563eb; }
+        .btn-primary:hover { background: #3b82f6; }
+        .btn-ghost { padding: 11px 22px; border-radius: 9999px; font-size: 14px; font-weight: 600; color: var(--fin-muted); }
+        .btn-ghost:hover { color: var(--fin-text); background: var(--fin-input-hover); }
+        .btn-soft { padding: 9px 16px; border-radius: 9999px; font-size: 13px; font-weight: 600; color: var(--fin-text); background: var(--fin-panel); border: 1px solid var(--fin-border); }
+        .btn-soft:hover { background: var(--fin-panel-hover); }
+        .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9999px; color: var(--fin-muted); transition: all .2s; }
+        .icon-btn:hover { color: var(--fin-text); background: var(--fin-input-hover); }
+        .icon-btn:disabled { opacity: .3; pointer-events: none; }
+
+        .text-gradient { background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-image: linear-gradient(180deg, #18181b, #71717a); }
+        .dark .text-gradient { background-image: linear-gradient(180deg, #ffffff, #a1a1aa); }
+        .category-block { transition: opacity .5s ease, filter .5s ease; }
+        .category-dimmed { opacity: .15; filter: grayscale(100%); pointer-events: none; }
+        .row-hover { transition: background-color .3s ease; }
+        .card { background: var(--fin-panel); border: 1px solid var(--fin-border); border-radius: 28px; backdrop-filter: var(--glass-blur); }
+        .stat-k { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; color: var(--fin-muted); }
+        .stat-v { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 9999px; border: 1px solid var(--fin-border); color: var(--fin-muted); white-space: nowrap; }
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-thumb { background: var(--fin-border); border-radius: 10px; }
+    </style>
+</head>
+<body class="p-3 sm:p-4 md:p-8">
+
+    <div class="ambient-glow"><div class="ambient-blob-1 animate-mesh-spin"></div><div class="ambient-blob-2 animate-mesh-spin" style="animation-direction: reverse; animation-duration: 40s;"></div></div>
+
+    <!-- Sign-in screen (shown only until this device has signed in once) -->
+    <div id="authScreen" class="fixed inset-0 z-[9999] flex flex-col items-center justify-center p-4" style="background: var(--fin-bg)">
+        <div class="card p-10 flex flex-col items-center max-w-sm w-full">
+            <div class="w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center mb-6"><i data-lucide="layers" class="w-7 h-7 text-white"></i></div>
+            <h2 class="text-2xl font-bold tracking-tight mb-2">Portfolio Tracker</h2>
+            <p id="authMsg" class="text-[13px] text-fin-muted mb-8 text-center">Loading…</p>
+            <button id="signInBtn" onclick="window.signIn()" class="hidden w-full py-3.5 rounded-full text-[14px] font-bold text-white bg-blue-600 hover:bg-blue-500 transition-all flex items-center justify-center gap-2">Sign in with Google</button>
+            <button id="signOutBtn2" onclick="window.signOutUser()" class="hidden mt-3 text-[13px] text-fin-muted hover:text-fin-text">Use a different account</button>
+        </div>
+    </div>
+
+    <div id="mainApp" class="opacity-0 transition-opacity duration-700 w-full">
+        <div class="max-w-[1280px] mx-auto relative pb-20">
+
+            <!-- Header -->
+            <header class="relative mb-10 md:mb-12 flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3 card !rounded-3xl md:!rounded-full px-4 md:px-6 py-3">
+                <div class="flex items-center gap-3 group min-w-0 flex-1">
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shrink-0"><i data-lucide="layers" class="w-4 h-4 text-white"></i></div>
+                    <div class="flex items-center relative min-w-0">
+                        <select id="portfolioSelector" onchange="window.switchView(this.value)" class="bg-transparent text-lg font-bold tracking-tight text-fin-text outline-none cursor-pointer appearance-none pr-6 max-w-[240px] sm:max-w-[300px] truncate"></select>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-fin-muted absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+                    <div id="portfolioActions" class="flex items-center gap-0.5 hover-reveal border-l border-fin-border pl-2">
+                        <button onclick="window.openPortfolioActionModal('rename')" class="icon-btn" title="Rename portfolio"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                        <button onclick="window.openPortfolioActionModal('add')" class="icon-btn hover:!text-emerald-400" title="New portfolio"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                        <button onclick="window.deletePortfolio()" class="icon-btn hover:!text-red-400" title="Delete portfolio"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0 flex-wrap">
+                    <button id="undoBtn" onclick="window.undo()" class="icon-btn" title="Undo (Ctrl/Cmd+Z)" disabled><i data-lucide="undo-2" class="w-4 h-4"></i></button>
+                    <button onclick="window.openVersions()" class="icon-btn" title="Version history"><i data-lucide="history" class="w-4 h-4"></i></button>
+                    <button onclick="window.toggleTheme()" class="icon-btn" title="Light / dark"><i data-lucide="sun" id="themeIcon" class="w-4 h-4"></i></button>
+                    <button onclick="window.toggleCompactView()" class="icon-btn" title="Compact rows"><i data-lucide="align-justify" class="w-4 h-4"></i></button>
+                    <div class="w-px h-4 bg-fin-border mx-1"></div>
+                    <input type="file" id="csvImport" accept=".csv" class="hidden" onchange="window.importCSV(event)">
+                    <button id="importBtn" onclick="document.getElementById('csvImport').click()" class="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold rounded-full hover:bg-fin-inputHover"><i data-lucide="upload" class="w-3.5 h-3.5 text-fin-muted"></i> Import</button>
+                    <button onclick="window.exportCSV()" class="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold rounded-full hover:bg-fin-inputHover"><i data-lucide="download" class="w-3.5 h-3.5 text-fin-muted"></i> Export</button>
+                    <button onclick="window.openSettings()" class="icon-btn" title="Backup & settings"><i data-lucide="settings" class="w-4 h-4"></i></button>
+                    <div class="w-2 h-2 rounded-full bg-emerald-500 ml-1.5" id="cloudStatusDot" title="Saved"></div>
+                </div>
+            </header>
+
+            <!-- Hero -->
+            <div class="mb-12 flex flex-col lg:flex-row gap-8 lg:gap-12 items-center justify-between px-2 lg:px-8">
+                <div class="flex flex-col justify-center w-full lg:w-1/3">
+                    <div class="pill-toggle mb-8 w-fit">
+                        <div class="pill-bg" id="pillIndicator"></div>
+                        <button id="btnLakhs" onclick="window.setUnit('L')" class="pill-btn active w-24 text-center">Lakhs</button>
+                        <button id="btnCrores" onclick="window.setUnit('Cr')" class="pill-btn w-24 text-center">Crores</button>
+                    </div>
+                    <h2 id="totalLabel" class="text-[12px] font-bold text-fin-muted uppercase tracking-[0.2em] mb-2 pl-1">Total Net Worth</h2>
+                    <div class="text-5xl sm:text-6xl xl:text-7xl font-bold text-gradient tracking-tighter tabular-nums" id="mainTotalDisplay">0.0</div>
+                    <div id="totalSub" class="text-[13px] text-fin-muted font-medium mt-3 pl-1 tabular-nums"></div>
+                    <label class="mt-5 pl-1 inline-flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer select-none w-fit">
+                        <input type="checkbox" id="illiquidToggle" onchange="window.setIncludeIlliquid(this.checked)" class="w-4 h-4 accent-blue-600">
+                        Include real estate in allocation
+                    </label>
+                </div>
+                <div class="relative w-[260px] h-[260px] xl:w-[320px] xl:h-[320px] shrink-0" title="Click a slice to focus on that bucket"><canvas id="donutChart"></canvas></div>
+                <div class="w-full lg:w-1/3 flex flex-col justify-center" id="legendContainer"></div>
+            </div>
+
+            <!-- Evolution -->
+            <section class="mb-14 card p-5 md:p-8">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                    <div>
+                        <h3 class="text-xl font-bold tracking-tight flex items-center gap-2"><i data-lucide="trending-up" class="w-5 h-5 text-blue-500"></i> Portfolio Evolution</h3>
+                        <p class="text-[12px] text-fin-muted mt-1" id="evoCaption">One point per day, saved whenever values change.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="seg" id="evoModeSeg">
+                            <button data-v="value" onclick="window.setEvo('mode','value')">Value</button>
+                            <button data-v="alloc" onclick="window.setEvo('mode','alloc')">Allocation</button>
+                        </div>
+                        <div class="seg" id="evoRangeSeg">
+                            <button data-v="1M" onclick="window.setEvo('range','1M')">1M</button>
+                            <button data-v="3M" onclick="window.setEvo('range','3M')">3M</button>
+                            <button data-v="6M" onclick="window.setEvo('range','6M')">6M</button>
+                            <button data-v="1Y" onclick="window.setEvo('range','1Y')">1Y</button>
+                            <button data-v="ALL" onclick="window.setEvo('range','ALL')">All</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6" id="evoStats"></div>
+                <div class="relative h-[260px] md:h-[320px]"><canvas id="evoChart"></canvas></div>
+                <p class="text-[11px] text-fin-muted mt-4">Changes include new money you add or take out, not just market returns.</p>
+            </section>
+
+            <!-- Family: per-person cards -->
+            <section id="peopleSection" class="mb-14 hidden">
+                <h3 class="text-2xl font-bold tracking-tight mb-6">By Portfolio</h3>
+                <div id="peopleGrid" class="grid grid-cols-1 md:grid-cols-3 gap-5"></div>
+                <div id="sharedNote" class="text-[12px] text-fin-muted mt-4"></div>
+            </section>
+
+            <!-- Holdings -->
+            <div class="flex flex-wrap items-end justify-between gap-3 mb-8">
+                <h3 class="text-2xl font-bold tracking-tight" id="holdingsTitle">Allocation Map</h3>
+                <div class="flex gap-3" id="holdingsActions">
+                    <button onclick="window.openCategoriesModal()" class="btn-soft flex items-center gap-2"><i data-lucide="tags" class="w-4 h-4 text-fin-muted"></i> Buckets</button>
+                    <button onclick="window.openAddModal()" class="btn-primary flex items-center gap-2 !py-2.5"><i data-lucide="plus" class="w-4 h-4"></i> Add Asset</button>
+                </div>
+            </div>
+            <div id="categoriesContainer" class="columns-1 lg:columns-2 gap-6 lg:gap-8 w-full"></div>
+
+            <!-- Notes -->
+            <div class="mt-14">
+                <h3 class="text-[12px] font-bold text-fin-muted uppercase tracking-[0.2em] mb-4 pl-2 flex items-center gap-2"><i data-lucide="pen-tool" class="w-4 h-4"></i> <span id="notesTitle">Portfolio Notes</span></h3>
+                <div class="card !rounded-[2rem] p-2">
+                    <textarea id="portfolioNotesArea" rows="8" class="w-full bg-transparent text-fin-text text-[15px] resize-y outline-none border-none p-5 leading-relaxed min-h-[200px]" placeholder="Investment thesis, upcoming SIPs, FD maturities…" onblur="window.saveNotes(this.value)"></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast"><i data-lucide="check-circle" class="w-5 h-5 text-emerald-400 shrink-0"></i><span id="toastMsg">Saved</span><button id="toastAction" class="hidden"></button></div>
+
+    <!-- Add / Edit holding -->
+    <div class="modal-overlay" id="itemModal" onclick="if(event.target === this) window.closeModal('itemModal')">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold tracking-tight" id="itemModalTitle">Add Holding</h3>
+                <button onclick="window.closeModal('itemModal')" class="icon-btn"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="space-y-4">
+                <div><label class="lbl">Bucket</label><select id="fCategory" class="modal-input"></select></div>
+                <div><label class="lbl">Holding name</label><input type="text" id="fName" placeholder="e.g. Parag Parikh Flexi Cap" class="modal-input"></div>
+                <div><label class="lbl">Type / note</label><input type="text" id="fType" placeholder="e.g. Flexi Cap" class="modal-input"></div>
+                <div id="fValueWrap"><label class="lbl" id="fValueLbl">Present value (Lakhs)</label><input type="number" id="fValue" step="any" placeholder="0.0" class="modal-input text-lg font-semibold"></div>
+                <div id="fSleeveWrap" class="hidden grid grid-cols-2 gap-3">
+                    <div><label class="lbl">Portion of</label><select id="fParent" class="modal-input"></select></div>
+                    <div><label class="lbl">Portion %</label><input type="number" id="fSleevePct" step="any" class="modal-input"></div>
+                </div>
+                <label id="fSleeveToggleWrap" class="flex items-center gap-2 text-[13px] font-medium text-fin-muted cursor-pointer"><input type="checkbox" id="fIsSleeve" onchange="window.toggleSleeveFields()" class="accent-blue-600"> This is a % portion of another holding (e.g. PPFAS international part)</label>
+                <div class="pt-4 flex justify-between items-center gap-3">
+                    <button id="fDelete" onclick="window.deleteFromModal()" class="text-[13px] font-semibold text-red-500 hover:text-red-400 hidden">Delete holding</button>
+                    <div class="flex gap-2 ml-auto">
+                        <button onclick="window.closeModal('itemModal')" class="btn-ghost">Cancel</button>
+                        <button onclick="window.saveItemModal()" class="btn-primary">Save</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Buckets -->
+    <div class="modal-overlay" id="categoriesModal" onclick="if(event.target === this) window.closeModal('categoriesModal')">
+        <div class="modal-content !max-w-xl">
+            <div class="flex justify-between items-center mb-2">
+                <h3 class="text-2xl font-bold tracking-tight">Buckets</h3>
+                <button onclick="window.closeModal('categoriesModal')" class="icon-btn"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-[12px] text-fin-muted mb-5">"Counts as" decides where the bucket goes in the Family view, and whether it's real estate.</p>
+            <div class="space-y-2 mb-2" id="categoriesList"></div>
+            <div id="targetSum" class="text-[12px] font-semibold text-fin-muted mb-6 text-right"></div>
+            <div class="border-t border-fin-border pt-5">
+                <h4 class="lbl">New bucket</h4>
+                <div class="flex gap-2 items-center mb-4 flex-wrap">
+                    <input type="color" id="newCatColor" value="#ec4899" class="w-11 h-11 rounded-xl cursor-pointer border border-fin-border p-1 bg-transparent shrink-0">
+                    <input type="text" id="newCatTitle" placeholder="Name" class="modal-input flex-1 min-w-[120px]">
+                    <input type="number" id="newCatTarget" placeholder="Target %" class="modal-input !w-24">
+                    <select id="newCatCls" class="modal-input !w-auto"></select>
+                </div>
+                <button onclick="window.addCategory()" class="btn-soft w-full">Add bucket</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Portfolio rename/add -->
+    <div class="modal-overlay" id="portfolioActionModal" onclick="if(event.target === this) window.closeModal('portfolioActionModal')">
+        <div class="modal-content !max-w-sm">
+            <h3 class="text-2xl font-bold tracking-tight mb-6" id="portfolioActionTitle">Rename</h3>
+            <label class="lbl">Portfolio name</label>
+            <input type="text" id="portfolioActionInput" class="modal-input text-lg" onkeydown="if(event.key==='Enter') window.savePortfolioAction()">
+            <div class="pt-6 flex justify-end gap-2">
+                <button onclick="window.closeModal('portfolioActionModal')" class="btn-ghost">Cancel</button>
+                <button onclick="window.savePortfolioAction()" id="portfolioActionButton" class="btn-primary">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Generic choice dialog -->
+    <div class="modal-overlay" id="choiceModal">
+        <div class="modal-content !max-w-sm text-center">
+            <h3 class="text-xl font-bold tracking-tight mb-3" id="choiceTitle"></h3>
+            <p class="text-[14px] text-fin-muted leading-relaxed mb-7" id="choiceMsg"></p>
+            <div class="flex flex-col gap-2" id="choiceButtons"></div>
+        </div>
+    </div>
+
+    <!-- Version history -->
+    <div class="modal-overlay" id="versionsModal" onclick="if(event.target === this) window.closeModal('versionsModal')">
+        <div class="modal-content !max-w-lg">
+            <div class="flex justify-between items-center mb-2">
+                <h3 class="text-2xl font-bold tracking-tight">Version history</h3>
+                <button onclick="window.closeModal('versionsModal')" class="icon-btn"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-[12px] text-fin-muted mb-5">A full copy is kept at most every 15 minutes while you edit, plus before any restore or import. The last 60 are kept.</p>
+            <div id="versionsList" class="space-y-2 max-h-[55vh] overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Settings & backup -->
+    <div class="modal-overlay" id="settingsModal" onclick="if(event.target === this) window.closeModal('settingsModal')">
+        <div class="modal-content !max-w-lg">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold tracking-tight">Backup & settings</h3>
+                <button onclick="window.closeModal('settingsModal')" class="icon-btn"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <h4 class="lbl">Google Sheet backup (automatic)</h4>
+            <p class="text-[12px] text-fin-muted mb-3">Every change is copied to your Google Sheet a few seconds after it's saved.</p>
+            <div class="space-y-3 mb-3">
+                <input type="url" id="sheetUrl" placeholder="Apps Script web app URL (…/exec)" class="modal-input text-[13px]">
+                <input type="text" id="sheetToken" placeholder="Secret token" class="modal-input text-[13px]">
+            </div>
+            <div class="flex items-center justify-between gap-3 mb-8">
+                <span class="text-[12px] text-fin-muted" id="sheetStatus"></span>
+                <div class="flex gap-2"><button onclick="window.saveSheetSettings()" class="btn-soft">Save</button><button onclick="window.backupNow()" class="btn-primary !py-2 !px-4 !text-[13px]">Back up now</button></div>
+            </div>
+            <h4 class="lbl">Family view</h4>
+            <label class="flex items-start gap-2.5 text-[13px] font-medium mb-8 cursor-pointer">
+                <input type="checkbox" id="dedupeToggle" onchange="window.setDedupe(this.checked)" class="accent-blue-600 mt-0.5">
+                <span>Count shared real estate once. A property with the same name in two portfolios is counted only once in the family total.</span>
+            </label>
+            <h4 class="lbl">Files</h4>
+            <div class="flex flex-wrap gap-2 mb-8">
+                <button onclick="window.downloadJSON()" class="btn-soft">Download full backup (JSON)</button>
+                <input type="file" id="jsonRestore" accept=".json" class="hidden" onchange="window.restoreJSON(event)">
+                <button onclick="document.getElementById('jsonRestore').click()" class="btn-soft">Restore from JSON…</button>
+            </div>
+            <div class="border-t border-fin-border pt-5 flex items-center justify-between">
+                <span class="text-[12px] text-fin-muted" id="whoAmI"></span>
+                <button onclick="window.signOutUser()" class="text-[13px] font-semibold text-fin-muted hover:text-red-400">Sign out</button>
+            </div>
+        </div>
+    </div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, onSnapshot, runTransaction, collection, getDocs, addDoc, deleteDoc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyB-_C5KjetCFarDaXooe8aRbIr5-27GD-0",
+    authDomain: "new-portfoliotrkcr.firebaseapp.com",
+    projectId: "new-portfoliotrkcr",
+    storageBucket: "new-portfoliotrkcr.firebasestorage.app",
+    messagingSenderId: "637677607568",
+    appId: "1:637677607568:web:a1641671d63cdd76fe1615"
+};
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+const db = getFirestore(fbApp);
+const MAIN = () => doc(db, 'portfolioTracker', 'mainData');
+const HISTORY = () => collection(db, 'portfolioTracker', 'mainData', 'history');
+const VERSIONS = () => collection(db, 'portfolioTracker', 'mainData', 'versions');
+const FAMILY = '__family';
+const SCHEMA = 2;
+
+// ---------- Asset classes (used for the Family view and real-estate toggle) ----------
+const CLASSES = {
+    'indian-equity': { title: 'Indian Equity', hex: '#3b82f6' },
+    'intl-equity':   { title: 'International Equity', hex: '#8b5cf6' },
+    'debt':          { title: 'Debt', hex: '#10b981' },
+    'cash':          { title: 'Cash', hex: '#f59e0b' },
+    'gold':          { title: 'Gold', hex: '#eab308' },
+    'crypto':        { title: 'Crypto', hex: '#06b6d4' },
+    'real-estate':   { title: 'Real Estate', hex: '#ec4899' },
+    'other':         { title: 'Other', hex: '#64748b' }
+};
+function guessCls(cat) {
+    const s = `${cat.id} ${cat.title}`.toLowerCase();
+    if (/real|estate|property|land/.test(s)) return 'real-estate';
+    if (/intl|international|global|foreign|\bus\b/.test(s)) return 'intl-equity';
+    if (/debt|bond|fixed|\bfd\b|gilt/.test(s)) return 'debt';
+    if (/cash|saving|liquid/.test(s)) return 'cash';
+    if (/crypto|bitcoin/.test(s)) return 'crypto';
+    if (/gold|silver/.test(s)) return 'gold';
+    if (/equity|stock|share|satellite|core|hybrid|flexi|fund/.test(s)) return 'indian-equity';
+    return 'other';
+}
+const clsOf = (cat) => cat.cls || guessCls(cat);
+const isIlliquid = (cat) => clsOf(cat) === 'real-estate';
+
+// ---------- State ----------
+const S = {
+    app: null, rev: 0, user: null,
+    viewId: localStorage.getItem('pt_view') || 'p1',
+    includeIlliquid: localStorage.getItem('pt_incl_illiquid') !== 'false',
+    compact: localStorage.getItem('pt_compact_view') === 'true',
+    dark: localStorage.getItem('pt_theme') !== 'light',
+    filter: null, undo: [], history: [],
+    evo: { mode: 'value', range: 'ALL' },
+    saving: false, dirty: false, saveTimer: null, lastVersionAt: 0,
+    charts: {}
+};
+const freshPortfolio = (name) => ({
+    name, unit: 'L', notes: '',
+    categories: [
+        { id: 'indian', title: 'Indian Equity', hex: '#3b82f6', target: 60, cls: 'indian-equity' },
+        { id: 'international', title: 'International Equity', hex: '#8b5cf6', target: 15, cls: 'intl-equity' },
+        { id: 'debt', title: 'Debt', hex: '#10b981', target: 20, cls: 'debt' },
+        { id: 'cash', title: 'Cash', hex: '#f59e0b', target: 5, cls: 'cash' },
+        { id: 'real-estate', title: 'Real Estate', hex: '#ec4899', target: 0, cls: 'real-estate' }
+    ],
+    data: []
+});
+const freshApp = () => ({ schemaVersion: SCHEMA, portfolios: { p1: freshPortfolio('My Portfolio') }, settings: { dedupeShared: true, familyUnit: 'L', familyNotes: '' } });
+
+// ---------- Migration from the original Gemini version ----------
+function migrate(a) {
+    a = JSON.parse(JSON.stringify(a || freshApp()));
+    delete a.activeId; delete a.v2_csv_fixed;
+    a.settings = Object.assign({ dedupeShared: true, familyUnit: 'L', familyNotes: '' }, a.settings || {});
+    for (const p of Object.values(a.portfolios || {})) {
+        p.categories = p.categories || []; p.data = p.data || [];
+        p.categories.forEach(c => { if (!c.cls) c.cls = guessCls(c); c.title = String(c.title || '').trim(); });
+        p.data.forEach(d => { d.fundName = String(d.fundName ?? '').trim(); d.type = String(d.type ?? '').trim(); d.value = Number(d.value) || 0; });
+    }
+    if ((a.schemaVersion || 1) < 2) {
+        // Appa & Amma: only Equity and Debt — hybrid / multi-asset funds count as equity.
+        const pa = a.portfolios.p2;
+        if (pa && /appa|amma/i.test(pa.name)) {
+            const hyb = pa.categories.find(c => c.id === 'core' || /hybrid/i.test(c.title));
+            const eq = pa.categories.find(c => c.id === 'satellite' || /^equity/i.test(c.title));
+            if (hyb && eq) {
+                pa.data.forEach(d => { if (d.category === hyb.id) d.category = eq.id; });
+                eq.target = (Number(eq.target) || 0) + (Number(hyb.target) || 0);
+                pa.categories = pa.categories.filter(c => c !== hyb);
+                const i = pa.categories.indexOf(eq); pa.categories.splice(i, 1); pa.categories.unshift(eq);
+            }
+            if (eq) { eq.title = 'Equity'; eq.cls = 'indian-equity'; eq.hex = '#3b82f6'; }
+        }
+        a.schemaVersion = 2;
+    }
+    return a;
+}
+
+// ---------- Helpers ----------
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const P = () => S.viewId === FAMILY ? null : S.app.portfolios[S.viewId];
+const unit = () => S.viewId === FAMILY ? (S.app.settings.familyUnit || 'L') : (P()?.unit || 'L');
+const fmt = (lakhs, u = unit()) => u === 'L' ? (lakhs).toFixed(1) : (lakhs / 100).toFixed(2);
+const toInput = (lakhs) => unit() === 'L' ? +lakhs.toFixed(2) : +(lakhs / 100).toFixed(4);
+const fromInput = (v) => (parseFloat(v) || 0) * (unit() === 'L' ? 1 : 100);
+const pct = (a, b) => b > 0 ? (a / b) * 100 : 0;
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const normName = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const nextId = (arr) => arr.length ? Math.max(...arr.map(d => Number(d.id) || 0)) + 1 : 1;
+
+function showToast(msg = 'Saved', action) {
+    const t = $('toast'); $('toastMsg').innerText = msg;
+    const b = $('toastAction');
+    if (action) { b.innerText = action.label; b.onclick = () => { t.classList.remove('show'); action.fn(); }; b.classList.remove('hidden'); }
+    else b.classList.add('hidden');
+    t.classList.add('show'); clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => t.classList.remove('show'), action ? 6000 : 2500);
+}
+function setDot(state) {
+    const d = $('cloudStatusDot'); const map = { ok: ['bg-emerald-500', 'Saved'], pending: ['bg-amber-400', 'Saving…'], error: ['bg-red-500', 'Not saved — check connection'] };
+    d.className = `w-2 h-2 rounded-full ml-1.5 ${map[state][0]}`; d.title = map[state][1];
+}
+function choice(title, msg, buttons) {
+    return new Promise(res => {
+        $('choiceTitle').innerText = title; $('choiceMsg').innerText = msg;
+        $('choiceButtons').innerHTML = '';
+        buttons.forEach(b => {
+            const el = document.createElement('button');
+            el.className = b.danger ? 'w-full py-3 rounded-full text-[14px] font-semibold text-white bg-red-600 hover:bg-red-500' : (b.primary ? 'btn-primary w-full' : 'btn-ghost w-full');
+            el.innerText = b.label; el.onclick = () => { $('choiceModal').classList.remove('active'); res(b.value); };
+            $('choiceButtons').appendChild(el);
+        });
+        $('choiceModal').classList.add('active');
+    });
+}
+window.closeModal = (id) => $(id).classList.remove('active');
+
+// ---------- Calculations ----------
+function portfolioCalc(p) {
+    (p.data || []).forEach(item => {
+        if (item.isSleeve && item.parentId != null) {
+            const parent = p.data.find(x => x.id === item.parentId);
+            item.value = parent ? parent.value * ((Number(item.sleevePercent) || 0) / 100) : 0;
+            if (parent) item.parentCategory = parent.category;
+        }
+    });
+    const byCat = {}; p.categories.forEach(c => byCat[c.id] = 0);
+    let total = 0;
+    p.data.forEach(i => { if (!i.isSleeve) { total += i.value; if (byCat[i.category] !== undefined) byCat[i.category] += i.value; } });
+    p.data.forEach(i => { if (i.isSleeve) {
+        if (byCat[i.category] !== undefined) byCat[i.category] += i.value;
+        if (i.parentCategory && byCat[i.parentCategory] !== undefined) byCat[i.parentCategory] -= i.value;
+    } });
+    const illiquid = p.categories.filter(isIlliquid).reduce((s, c) => s + (byCat[c.id] || 0), 0);
+    const byCls = {}; p.categories.forEach(c => { const k = clsOf(c); byCls[k] = (byCls[k] || 0) + (byCat[c.id] || 0); });
+    return { total, illiquid, byCat, byCls };
+}
+
+function familyCalc() {
+    const byCls = {}; Object.keys(CLASSES).forEach(k => byCls[k] = 0);
+    const people = []; const seen = new Map(); const shared = [];
+    let total = 0, illiquid = 0, dupAmount = 0;
+    const targetW = {}; Object.keys(CLASSES).forEach(k => targetW[k] = 0);
+    for (const [pid, p] of Object.entries(S.app.portfolios)) {
+        const c = portfolioCalc(p);
+        people.push({ pid, name: p.name, ...c, cats: p.categories });
+        total += c.total; illiquid += c.illiquid;
+        for (const [k, v] of Object.entries(c.byCls)) byCls[k] = (byCls[k] || 0) + v;
+        p.categories.forEach(cat => { targetW[clsOf(cat)] += (Number(cat.target) || 0) * c.total; });
+        // Shared real estate: same property name in more than one portfolio
+        p.data.forEach(it => {
+            const cat = p.categories.find(x => x.id === it.category);
+            if (!cat || !isIlliquid(cat) || it.isSleeve) return;
+            const key = normName(it.fundName);
+            if (seen.has(key)) {
+                shared.push({ name: it.fundName.trim(), value: it.value, owners: [seen.get(key), p.name] });
+                if (S.app.settings.dedupeShared) { dupAmount += it.value; byCls['real-estate'] -= it.value; }
+            } else seen.set(key, p.name);
+        });
+    }
+    if (S.app.settings.dedupeShared) { total -= dupAmount; illiquid -= dupAmount; }
+    const grossTotal = people.reduce((s, x) => s + x.total, 0);
+    const targets = {}; Object.keys(CLASSES).forEach(k => targets[k] = grossTotal > 0 ? targetW[k] / grossTotal : 0);
+    return { total, illiquid, byCls, people, shared, dupAmount, targets };
+}
+
+// Segments shown in the donut / legend for the current view
+function currentSegments() {
+    if (S.viewId === FAMILY) {
+        const f = familyCalc();
+        const segs = Object.entries(CLASSES).map(([k, c]) => ({ id: k, title: c.title, hex: c.hex, value: f.byCls[k] || 0, target: f.targets[k] || 0, illiquid: k === 'real-estate' }));
+        return { total: f.total, illiquid: f.illiquid, segs, fam: f };
+    }
+    const p = P(); const c = portfolioCalc(p);
+    const segs = p.categories.map(cat => ({ id: cat.id, title: cat.title, hex: cat.hex, value: c.byCat[cat.id] || 0, target: Number(cat.target) || 0, illiquid: isIlliquid(cat) }));
+    return { total: c.total, illiquid: c.illiquid, segs, calc: c };
+}
+function visibleBase(segs, total, illiquid) {
+    if (S.includeIlliquid) return { base: total, segs, tScale: 1 };
+    const tIll = segs.filter(s => s.illiquid).reduce((a, s) => a + s.target, 0);
+    return { base: total - illiquid, segs: segs.filter(s => !s.illiquid), tScale: tIll < 100 ? 100 / (100 - tIll) : 1 };
+}
+
+// ---------- Rendering ----------
+function render() {
+    if (!S.app) return;
+    if (S.viewId !== FAMILY && !S.app.portfolios[S.viewId]) S.viewId = Object.keys(S.app.portfolios)[0];
+    const isFam = S.viewId === FAMILY;
+    renderSelector();
+    const { total, illiquid, segs, fam } = currentSegments();
+    const vis = visibleBase(segs, total, illiquid);
+    const u = unit();
+
+    $('totalLabel').innerText = isFam ? 'Family Net Worth' : 'Total Net Worth';
+    $('mainTotalDisplay').innerHTML = `${fmt(total)}<span class="text-3xl text-fin-muted font-medium ml-1.5">${u}</span>`;
+    $('totalSub').innerHTML = illiquid > 0
+        ? `Financial assets <b class="text-fin-text">${fmt(total - illiquid)}${u}</b> · Real estate <b class="text-fin-text">${fmt(illiquid)}${u}</b>`
+        : '';
+    $('illiquidToggle').checked = S.includeIlliquid;
+    $('illiquidToggle').parentElement.style.display = illiquid > 0 ? '' : 'none';
+
+    renderLegend(vis);
+    renderDonut(vis);
+    if (isFam) renderFamilyHoldings(fam, vis); else renderCategories(vis);
+    renderPeople(fam);
+    renderEvolution();
+
+    $('portfolioActions').style.display = isFam ? 'none' : '';
+    $('holdingsActions').style.display = isFam ? 'none' : '';
+    $('importBtn').style.display = isFam ? 'none' : '';
+    $('holdingsTitle').innerText = isFam ? 'All Holdings by Asset Class' : 'Allocation Map';
+    $('notesTitle').innerText = isFam ? 'Family Notes' : 'Portfolio Notes';
+    const notes = isFam ? (S.app.settings.familyNotes || '') : (P().notes || '');
+    if (document.activeElement !== $('portfolioNotesArea')) $('portfolioNotesArea').value = notes;
+
+    const L = u === 'L';
+    $('btnLakhs').classList.toggle('active', L); $('btnCrores').classList.toggle('active', !L);
+    $('pillIndicator').style.transform = L ? 'translateX(0)' : 'translateX(100%)';
+    $('undoBtn').disabled = S.undo.length === 0;
+    lucide.createIcons();
+}
+
+function renderSelector() {
+    const sel = $('portfolioSelector');
+    const opts = [`<option value="${FAMILY}" ${S.viewId === FAMILY ? 'selected' : ''}>Family · Combined</option>`]
+        .concat(Object.entries(S.app.portfolios).map(([id, p]) => `<option value="${id}" ${id === S.viewId ? 'selected' : ''}>${esc(p.name)}</option>`));
+    sel.innerHTML = opts.join('');
+}
+
+function renderLegend(vis) {
+    const box = $('legendContainer');
+    box.innerHTML = vis.segs.filter(s => s.value > 0.0001 || s.target > 0).map(s => {
+        const p = pct(s.value, vis.base); const t = s.target * vis.tScale; const diff = p - t;
+        const dc = Math.abs(diff) < 0.5 ? 'text-fin-muted' : (diff > 0 ? 'text-emerald-500' : 'text-red-500');
+        const dim = S.filter && S.filter !== s.id ? 'opacity-20' : '';
+        return `<div class="flex items-center justify-between py-3 border-b border-fin-border last:border-0 group transition-all ${dim}">
+            <div class="flex items-center gap-3 min-w-0"><div class="w-3 h-3 rounded-full shrink-0" style="background:${esc(s.hex)}"></div><span class="text-[15px] font-medium truncate">${esc(s.title)}</span></div>
+            <div class="flex items-center gap-4 tabular-nums shrink-0">
+                <span class="text-[11px] ${dc} font-bold w-24 text-right" title="Target ${t.toFixed(0)}%">${t > 0 || p > 0 ? `${diff > 0 ? '+' : ''}${diff.toFixed(0)}% vs ${t.toFixed(0)}%` : ''}</span>
+                <span class="text-[16px] font-bold w-16 text-right">${fmt(s.value)}</span>
+                <span class="text-[13px] font-bold text-fin-muted w-10 text-right">${p.toFixed(0)}%</span>
+            </div></div>`;
+    }).join('');
+}
+
+function chartTheme() {
+    return { border: S.dark ? '#0a0a0c' : '#ffffff', tipBg: S.dark ? 'rgba(24,24,27,0.95)' : '#ffffff', tipTitle: S.dark ? '#fff' : '#0f172a', tipBody: S.dark ? '#a1a1aa' : '#64748b', grid: S.dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)', tick: S.dark ? '#8b8b93' : '#71717a' };
+}
+function renderDonut(vis) {
+    const th = chartTheme(); const segs = vis.segs;
+    if (S.charts.donut) S.charts.donut.destroy();
+    Chart.defaults.font.family = 'Inter';
+    S.charts.donut = new Chart($('donutChart'), {
+        type: 'doughnut',
+        data: { labels: segs.map(s => s.title), datasets: [{ data: segs.map(s => Math.max(0, s.value)), backgroundColor: segs.map(s => S.filter && S.filter !== s.id ? 'rgba(100,116,139,0.12)' : s.hex), borderWidth: 0, hoverOffset: 6, borderRadius: 20, spacing: 4 }] },
+        options: {
+            responsive: true, maintainAspectRatio: false, cutout: '85%',
+            onHover: (e, el) => e.native.target.style.cursor = el[0] ? 'pointer' : 'default',
+            onClick: (e, el) => { const id = el.length ? segs[el[0].index].id : null; S.filter = S.filter === id ? null : id; render(); },
+            plugins: { legend: { display: false }, tooltip: { backgroundColor: th.tipBg, titleColor: th.tipTitle, bodyColor: th.tipBody, padding: 14, cornerRadius: 14,
+                callbacks: { label: (c) => `  ${fmt(c.raw)}${unit()} (${pct(c.raw, vis.base).toFixed(0)}%)` } } }
+        }
+    });
+}
+
+function rowSizes() {
+    const c = S.compact;
+    return { pad: c ? 'py-1.5 px-3 sm:px-4' : 'py-3 px-3 sm:px-5', main: c ? 'text-[12px]' : 'text-[14px]', sub: c ? 'text-[11px]' : 'text-[12px]', gap: c ? 'gap-2' : 'gap-3' };
+}
+
+function renderCategories(vis) {
+    const p = P(); const c = portfolioCalc(p); const box = $('categoriesContainer'); const z = rowSizes(); const u = unit();
+    let html = '';
+    p.categories.forEach(cat => {
+        const catTotal = c.byCat[cat.id] || 0;
+        const items = p.data.filter(i => i.category === cat.id);
+        if (!items.length && Math.abs(catTotal) < 0.0001) return;
+        const hiddenByToggle = !S.includeIlliquid && isIlliquid(cat);
+        const base = hiddenByToggle ? c.total : vis.base;
+        const catP = pct(catTotal, base);
+        const tgt = (Number(cat.target) || 0) * (hiddenByToggle ? 1 : vis.tScale);
+        const bar = Math.min(pct(catP, Math.max(tgt, 1)), 100);
+        const dim = S.filter && S.filter !== cat.id ? 'category-dimmed' : '';
+        html += `<div class="category-block flex flex-col gap-2 break-inside-avoid mb-7 ${dim}" ondragover="window.dragOver(event)" ondragleave="window.dragLeave(event)" ondrop="window.drop(event, null, '${esc(cat.id)}')">
+            <div class="flex flex-col gap-3 px-2 mb-1">
+                <div class="flex justify-between items-end gap-3">
+                    <div class="flex items-center gap-3 min-w-0"><div class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${esc(cat.hex)}"></div><h2 class="text-[16px] font-bold tracking-tight truncate">${esc(cat.title)}</h2>${hiddenByToggle ? '<span class="badge">not in allocation</span>' : ''}</div>
+                    <div class="flex items-baseline gap-3 tabular-nums shrink-0"><span class="text-2xl font-bold tracking-tight">${fmt(catTotal)}</span><span class="text-[12px] font-bold text-fin-muted">${catP.toFixed(0)}%</span></div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="flex-1 h-1 rounded-full overflow-hidden" style="background:var(--fin-border)"><div class="h-full rounded-full transition-all duration-700" style="width:${bar}%;background:${esc(cat.hex)}"></div></div>
+                    <div class="flex items-center gap-2 text-[10px] text-fin-muted font-bold shrink-0 uppercase tracking-widest">Target <input type="number" step="any" value="${Number(cat.target) || 0}" class="input-target tabular-nums" onchange="window.updateTarget('${esc(cat.id)}', this.value)"> %${vis.tScale !== 1 && !hiddenByToggle && tgt ? `<span class="normal-case tracking-normal font-semibold">(${tgt.toFixed(0)}% ex-RE)</span>` : ''}</div>
+                </div>
+            </div>
+            <div class="card !rounded-3xl overflow-hidden py-2">`;
+        items.forEach(item => {
+            const ap = pct(item.value, c.total).toFixed(0);
+            const drag = `draggable="true" ondragstart="window.dragStart(event, ${item.id})" ondragend="window.dragEnd(event)" ondragover="window.dragOver(event)" ondrop="window.drop(event, ${item.id}, '${esc(cat.id)}')"`;
+            const actions = `<button onclick="window.openEditModal(${item.id})" class="row-action p-1.5 sm:p-2 text-fin-muted hover:text-fin-text rounded-full" title="Edit / move to another bucket"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                <button onclick="window.deleteItem(${item.id})" class="row-action p-1.5 sm:p-2 text-fin-muted hover:text-red-500 rounded-full" title="Delete"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>`;
+            if (item.isSleeve) {
+                html += `<div ${drag} class="row-hover group relative flex items-center justify-between ${z.pad} mx-3 my-1 rounded-2xl bg-orange-500/[0.04] border border-transparent hover:border-fin-border">
+                    <div class="sleeve-guideline hidden md:block"></div>
+                    <i data-lucide="grip-vertical" class="w-4 h-4 drag-handle mr-3 shrink-0 hidden sm:block"></i>
+                    <div class="flex-1 min-w-0 pr-2 flex flex-col justify-center">
+                        <input type="text" class="input-seamless font-bold text-orange-500 dark:text-orange-400 ${z.main}" value="${esc(item.fundName)}" onchange="window.updateItem(${item.id}, 'fundName', this.value)">
+                        ${!S.compact ? `<span class="${z.sub} font-medium text-fin-muted px-2 truncate">${esc(item.type)}</span>` : ''}
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0 tabular-nums">
+                        <div class="flex items-center text-orange-500 dark:text-orange-400 bg-orange-500/10 px-2 py-1 rounded-lg border border-orange-500/20">
+                            <input type="number" step="any" class="input-seamless text-right font-bold ${z.sub} w-8 !p-0 !m-0" value="${Number(item.sleevePercent) || 0}" onchange="window.updateItem(${item.id}, 'sleevePercent', this.value)"><span class="${z.sub} font-bold ml-0.5">%</span>
+                        </div>
+                        <span class="${z.main} font-bold text-orange-600 dark:text-orange-300 w-16 text-right" title="Calculated from the parent holding">${fmt(item.value)}${u}</span>
+                        ${actions}
+                    </div></div>`;
+            } else {
+                html += `<div ${drag} class="row-hover group flex items-center justify-between ${z.pad} mx-1.5 sm:mx-3 rounded-2xl hover:bg-fin-panelHover border border-transparent hover:border-fin-border">
+                    <i data-lucide="grip-vertical" class="w-4 h-4 drag-handle mr-3 shrink-0 hidden sm:block"></i>
+                    <div class="flex-1 min-w-0 pr-2 flex flex-col justify-center">
+                        <input type="text" class="input-seamless font-bold ${z.main}" value="${esc(item.fundName)}" onchange="window.updateItem(${item.id}, 'fundName', this.value)">
+                        ${!S.compact ? `<input type="text" class="input-seamless ${z.sub} font-medium text-fin-muted" value="${esc(item.type)}" onchange="window.updateItem(${item.id}, 'type', this.value)">` : ''}
+                    </div>
+                    <div class="flex items-center ${z.gap} shrink-0 tabular-nums">
+                        <input type="number" step="any" class="input-seamless text-right font-bold ${z.main} w-16" value="${toInput(item.value)}" onchange="window.updateItem(${item.id}, 'value', this.value)" title="Value in ${u === 'L' ? 'lakhs' : 'crores'}">
+                        <span class="${z.sub} font-bold text-fin-muted w-9 text-right hidden sm:inline-block">${ap}%</span>
+                        <span class="flex">${actions}</span>
+                    </div></div>`;
+            }
+        });
+        html += `</div></div>`;
+    });
+    box.innerHTML = html || `<p class="text-fin-muted text-[14px]">No holdings yet. Click <b>Add Asset</b> to start.</p>`;
+}
+
+function renderFamilyHoldings(f, vis) {
+    const z = rowSizes(); const box = $('categoriesContainer'); let html = '';
+    const dupKeys = new Set(f.shared.map(s => normName(s.name)));
+    for (const [k, cl] of Object.entries(CLASSES)) {
+        const val = f.byCls[k] || 0;
+        const rows = [];
+        for (const [pid, p] of Object.entries(S.app.portfolios)) {
+            p.data.forEach(it => {
+                const cat = p.categories.find(c => c.id === it.category);
+                if (!cat || clsOf(cat) !== k) return;
+                rows.push({ it, owner: p.name, pid });
+            });
+        }
+        if (!rows.length) continue;
+        const hidden = !S.includeIlliquid && k === 'real-estate';
+        const p = pct(val, hidden ? f.total : vis.base);
+        const dim = S.filter && S.filter !== k ? 'category-dimmed' : '';
+        const seen = new Set();
+        html += `<div class="category-block flex flex-col gap-2 break-inside-avoid mb-7 ${dim}">
+            <div class="flex justify-between items-end px-2 mb-1"><div class="flex items-center gap-3"><div class="w-2.5 h-2.5 rounded-full" style="background:${cl.hex}"></div><h2 class="text-[16px] font-bold tracking-tight">${cl.title}</h2>${hidden ? '<span class="badge">not in allocation</span>' : ''}</div>
+            <div class="flex items-baseline gap-3 tabular-nums"><span class="text-2xl font-bold">${fmt(val)}</span><span class="text-[12px] font-bold text-fin-muted">${p.toFixed(0)}%</span></div></div>
+            <div class="card !rounded-3xl overflow-hidden py-2">`;
+        rows.sort((a, b) => b.it.value - a.it.value).forEach(({ it, owner, pid }) => {
+            const key = normName(it.fundName);
+            const isShared = k === 'real-estate' && dupKeys.has(key);
+            const countedTwice = isShared && seen.has(key); if (isShared) seen.add(key);
+            html += `<div class="flex items-center justify-between ${z.pad} mx-3 rounded-2xl ${countedTwice && S.app.settings.dedupeShared ? 'opacity-40' : ''}">
+                <div class="min-w-0 pr-2"><div class="font-bold ${z.main} truncate ${it.isSleeve ? 'text-orange-500 dark:text-orange-400' : ''}">${esc(it.fundName)}</div>${!S.compact ? `<div class="${z.sub} text-fin-muted truncate">${esc(it.type)}</div>` : ''}</div>
+                <div class="flex items-center gap-2 shrink-0 tabular-nums">
+                    ${isShared ? `<span class="badge" title="Same name in more than one portfolio">${countedTwice && S.app.settings.dedupeShared ? 'shared · not counted again' : 'shared'}</span>` : ''}
+                    <button class="badge hover:text-fin-text" onclick="window.switchView('${pid}')">${esc(owner)}</button>
+                    <span class="${z.main} font-bold w-16 text-right">${fmt(it.value)}</span>
+                </div></div>`;
+        });
+        html += `</div></div>`;
+    }
+    box.innerHTML = html;
+}
+
+function renderPeople(f) {
+    const sec = $('peopleSection');
+    if (S.viewId !== FAMILY) { sec.classList.add('hidden'); return; }
+    sec.classList.remove('hidden');
+    const u = unit();
+    $('peopleGrid').innerHTML = f.people.map(p => {
+        const base = S.includeIlliquid ? p.total : p.total - p.illiquid;
+        const share = pct(p.total, f.people.reduce((s, x) => s + x.total, 0));
+        const bars = p.cats.filter(c => S.includeIlliquid || !isIlliquid(c)).map(c => {
+            const w = pct(Math.max(0, p.byCat[c.id] || 0), base);
+            return w > 0 ? `<div style="width:${w}%;background:${esc(c.hex)}" title="${esc(c.title)} ${w.toFixed(0)}%"></div>` : '';
+        }).join('');
+        return `<button onclick="window.switchView('${p.pid}')" class="card !rounded-3xl p-6 text-left hover:border-blue-500/40 transition-all">
+            <div class="text-[13px] font-bold text-fin-muted mb-2 truncate">${esc(p.name)}</div>
+            <div class="text-3xl font-bold tracking-tight tabular-nums">${fmt(p.total)}<span class="text-base text-fin-muted ml-1">${u}</span></div>
+            <div class="text-[12px] text-fin-muted mt-1 tabular-nums">${share.toFixed(0)}% of family${p.illiquid > 0 ? ` · ${fmt(p.illiquid)}${u} real estate` : ''}</div>
+            <div class="flex h-1.5 rounded-full overflow-hidden mt-4 gap-0.5">${bars}</div>
+        </button>`;
+    }).join('');
+    $('sharedNote').innerHTML = f.shared.length
+        ? `Shared properties found: ${f.shared.map(s => `<b>${esc(s.name)}</b>`).join(', ')}. ${S.app.settings.dedupeShared ? `Counted once in the family total (−${fmt(f.dupAmount)}${u}).` : 'Counted in each portfolio.'} <button class="underline" onclick="window.openSettings()">Change</button>`
+        : '';
+}
+
+// ---------- Evolution ----------
+function snapshotNow() {
+    const portfolios = {};
+    for (const [pid, p] of Object.entries(S.app.portfolios)) {
+        const c = portfolioCalc(p);
+        const catMeta = {}; p.categories.forEach(cat => catMeta[cat.id] = { title: cat.title, hex: cat.hex, illiquid: isIlliquid(cat) });
+        portfolios[pid] = { name: p.name, total: +c.total.toFixed(4), illiquid: +c.illiquid.toFixed(4), byCat: c.byCat, catMeta };
+    }
+    const f = familyCalc();
+    return { date: todayKey(), ts: new Date().toISOString(), portfolios, family: { total: +f.total.toFixed(4), illiquid: +f.illiquid.toFixed(4), byCls: f.byCls } };
+}
+async function writeSnapshot() {
+    const snap = snapshotNow();
+    try {
+        await setDoc(doc(HISTORY(), snap.date), snap);
+        const i = S.history.findIndex(h => h.date === snap.date);
+        if (i >= 0) S.history[i] = snap; else { S.history.push(snap); S.history.sort((a, b) => a.date.localeCompare(b.date)); }
+    } catch (e) { console.warn('History write failed', e); }
+}
+async function loadHistory() {
+    try {
+        const qs = await getDocs(HISTORY());
+        S.history = qs.docs.map(d => d.data()).sort((a, b) => a.date.localeCompare(b.date));
+    } catch (e) { console.warn('History load failed', e); S.history = []; }
+}
+function evoSeries() {
+    const isFam = S.viewId === FAMILY;
+    const pts = S.history.map(h => {
+        if (isFam) {
+            if (!h.family) return null;
+            const segs = Object.fromEntries(Object.entries(h.family.byCls || {}).map(([k, v]) => [k, { v, title: CLASSES[k]?.title || k, hex: CLASSES[k]?.hex || '#64748b', illiquid: k === 'real-estate' }]));
+            return { date: h.date, total: h.family.total, illiquid: h.family.illiquid || 0, segs };
+        }
+        const p = h.portfolios?.[S.viewId]; if (!p) return null;
+        const cur = S.app.portfolios[S.viewId];
+        const segs = {};
+        for (const [cid, v] of Object.entries(p.byCat || {})) {
+            const live = cur?.categories.find(c => c.id === cid); const meta = p.catMeta?.[cid] || {};
+            segs[cid] = { v, title: live?.title || meta.title || cid, hex: live?.hex || meta.hex || '#64748b', illiquid: live ? isIlliquid(live) : !!meta.illiquid };
+        }
+        return { date: h.date, total: p.total, illiquid: p.illiquid || 0, segs };
+    }).filter(Boolean);
+    if (!pts.length) return [];
+    // Carry the last known value forward day by day so the curve has no gaps
+    const out = []; const start = new Date(pts[0].date + 'T00:00:00'); const end = new Date(todayKey() + 'T00:00:00');
+    let j = 0, last = pts[0];
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        while (j < pts.length && pts[j].date <= key) { last = pts[j]; j++; }
+        out.push({ ...last, date: key });
+    }
+    const days = { '1M': 30, '3M': 91, '6M': 182, '1Y': 365 }[S.evo.range];
+    return days ? out.slice(-days - 1) : out;
+}
+function renderEvolution() {
+    document.querySelectorAll('#evoModeSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === S.evo.mode));
+    document.querySelectorAll('#evoRangeSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === S.evo.range));
+    const series = evoSeries(); const u = unit(); const th = chartTheme();
+    const val = (pt) => S.includeIlliquid ? pt.total : pt.total - pt.illiquid;
+    const label = (k) => new Date(k + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: series.length > 300 ? '2-digit' : undefined });
+    const first = S.history[0]?.date;
+    $('evoCaption').innerText = first ? `Tracking since ${label(first)}. One point per day, saved whenever values change.` : 'Tracking starts today.';
+
+    // Stats
+    const vals = series.map(val);
+    const cur = vals.at(-1) ?? 0, start = vals[0] ?? 0;
+    let peak = -Infinity, maxDD = 0; vals.forEach(v => { peak = Math.max(peak, v); if (peak > 0) maxDD = Math.min(maxDD, (v - peak) / peak); });
+    const m1 = vals.length > 30 ? vals.at(-31) : start;
+    const chg = (a, b) => `<span class="${a - b >= 0 ? 'text-emerald-500' : 'text-red-500'}">${a - b >= 0 ? '+' : ''}${fmt(a - b)}${u}</span> <span class="text-[12px] text-fin-muted">${b > 0 ? `${a - b >= 0 ? '+' : ''}${pct(a - b, b).toFixed(1)}%` : ''}</span>`;
+    $('evoStats').innerHTML = [
+        ['Now', `${fmt(cur)}${u}`], ['Change (range)', chg(cur, start)], ['Last 30 days', chg(cur, m1)],
+        ['Peak', `${fmt(peak === -Infinity ? 0 : peak)}${u}`], ['Below peak', `<span class="${maxDD < 0 ? 'text-red-500' : ''}">${(pct(cur - (peak === -Infinity ? cur : peak), peak === -Infinity ? 1 : peak)).toFixed(1)}%</span> <span class="text-[11px] text-fin-muted">max ${(maxDD * 100).toFixed(1)}%</span>`]
+    ].map(([k, v]) => `<div><div class="stat-k mb-1">${k}</div><div class="stat-v">${v}</div></div>`).join('');
+
+    if (S.charts.evo) S.charts.evo.destroy();
+    const labels = series.map(p => label(p.date));
+    const base = { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        scales: { x: { grid: { display: false }, ticks: { color: th.tick, maxTicksLimit: 7, maxRotation: 0 } }, y: { grid: { color: th.grid }, ticks: { color: th.tick } } },
+        plugins: { legend: { display: false }, tooltip: { backgroundColor: th.tipBg, titleColor: th.tipTitle, bodyColor: th.tipBody, padding: 12, cornerRadius: 12 } } };
+    if (S.evo.mode === 'value') {
+        const ctx = $('evoChart').getContext('2d'); const g = ctx.createLinearGradient(0, 0, 0, 320);
+        g.addColorStop(0, 'rgba(59,130,246,0.35)'); g.addColorStop(1, 'rgba(59,130,246,0)');
+        base.scales.y.ticks.callback = (v) => `${fmt(v)}${u}`;
+        base.plugins.tooltip.callbacks = { label: (c) => ` ${fmt(c.raw)}${u}` };
+        S.charts.evo = new Chart(ctx, { type: 'line', data: { labels, datasets: [{ data: vals, borderColor: '#3b82f6', backgroundColor: g, fill: true, tension: 0.25, pointRadius: series.length < 15 ? 3 : 0, borderWidth: 2 }] }, options: base });
+    } else {
+        const keys = []; series.forEach(p => Object.entries(p.segs).forEach(([k, s]) => { if ((S.includeIlliquid || !s.illiquid) && !keys.includes(k)) keys.push(k); }));
+        const ds = keys.map(k => {
+            const meta = series.findLast(p => p.segs[k])?.segs[k] || {};
+            return { label: meta.title || k, data: series.map(p => { const den = val(p); const v = p.segs[k] && (S.includeIlliquid || !p.segs[k].illiquid) ? p.segs[k].v : 0; return den > 0 ? +(pct(v, den)).toFixed(2) : 0; }),
+                borderColor: meta.hex, backgroundColor: (meta.hex || '#64748b') + 'cc', fill: true, pointRadius: 0, tension: 0.2, borderWidth: 1 };
+        }).filter(d => d.data.some(x => x > 0));
+        base.scales.y.stacked = true; base.scales.y.max = 100; base.scales.y.min = 0; base.scales.y.ticks.callback = (v) => `${v}%`;
+        base.plugins.legend = { display: true, position: 'bottom', labels: { color: th.tick, boxWidth: 10, usePointStyle: true } };
+        base.plugins.tooltip.callbacks = { label: (c) => ` ${c.dataset.label}: ${c.raw.toFixed(1)}%` };
+        S.charts.evo = new Chart($('evoChart'), { type: 'line', data: { labels, datasets: ds }, options: base });
+    }
+}
+window.setEvo = (k, v) => { S.evo[k] = v; renderEvolution(); };
+
+// ---------- Mutations, undo, saving ----------
+function pushUndo() { S.undo.push(JSON.stringify(S.app)); if (S.undo.length > 40) S.undo.shift(); }
+function mutate(fn, msg) { pushUndo(); fn(); render(); scheduleSave(); if (msg) showToast(msg); }
+window.undo = () => {
+    if (!S.undo.length) return;
+    S.app = JSON.parse(S.undo.pop()); render(); scheduleSave(); showToast('Undone');
+};
+document.addEventListener('keydown', (e) => {
+    const tag = document.activeElement?.tagName;
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && tag !== 'INPUT' && tag !== 'TEXTAREA') { e.preventDefault(); window.undo(); }
+    if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.active').forEach(m => { if (m.id !== 'choiceModal') m.classList.remove('active'); });
+});
+
+function scheduleSave() { setDot('pending'); clearTimeout(S.saveTimer); S.saveTimer = setTimeout(() => { S.saveTimer = null; saveNow(); }, 600); }
+async function saveNow() {
+    if (!S.user) return;
+    if (S.saving) { S.dirty = true; return; }
+    S.saving = true; S.dirty = false;
+    const local = JSON.parse(JSON.stringify(S.app));
+    try {
+        const res = await runTransaction(db, async (tx) => {
+            const snap = await tx.get(MAIN());
+            const remoteRev = snap.exists() ? (snap.data().rev || 0) : 0;
+            if (snap.exists() && remoteRev !== S.rev) return { conflict: true, remote: snap.data() };
+            tx.set(MAIN(), { appState: local, rev: remoteRev + 1, lastUpdated: new Date().toISOString(), by: S.user.email || '' });
+            return { conflict: false, rev: remoteRev + 1 };
+        });
+        if (res.conflict) {
+            await addVersion(local, 'Your edit that clashed with another device');
+            adoptRemote(res.remote);
+            showToast('Changed on another device: loaded the latest. Your edit is in Version history.');
+        } else {
+            S.rev = res.rev; setDot('ok');
+            localStorage.setItem('pt_cache_v2', JSON.stringify({ app: S.app, rev: S.rev }));
+            afterSave(local);
+        }
+    } catch (e) {
+        console.error('Save failed', e); setDot('error');
+        showToast(e.code === 'permission-denied' ? 'No permission to save with this account.' : 'Save failed — check your connection. Will retry on next change.');
+    } finally {
+        S.saving = false;
+        if (S.dirty) saveNow();
+    }
+}
+function adoptRemote(d) {
+    S.app = migrate(d.appState); S.rev = d.rev || 0;
+    localStorage.setItem('pt_cache_v2', JSON.stringify({ app: S.app, rev: S.rev }));
+    render(); setDot('ok');
+}
+async function afterSave(local) {
+    writeSnapshot().then(renderEvolution);
+    if (Date.now() - S.lastVersionAt > 15 * 60 * 1000) addVersion(local, 'Auto-save');
+    scheduleSheetBackup();
+}
+
+// ---------- Version history ----------
+async function addVersion(appState, reason) {
+    try {
+        S.lastVersionAt = Date.now();
+        const f = (() => { const keep = S.app; S.app = migrate(appState); try { return familyCalc(); } finally { S.app = keep; } })();
+        await addDoc(VERSIONS(), { ts: new Date().toISOString(), reason, by: S.user?.email || '', familyTotal: +f.total.toFixed(2), appState: JSON.stringify(appState) });
+        const qs = await getDocs(query(VERSIONS(), orderBy('ts', 'desc')));
+        qs.docs.slice(60).forEach(d => deleteDoc(d.ref));
+    } catch (e) { console.warn('Version save failed', e); }
+}
+window.openVersions = async () => {
+    $('versionsModal').classList.add('active');
+    $('versionsList').innerHTML = '<p class="text-fin-muted text-[13px]">Loading…</p>';
+    try {
+        const qs = await getDocs(query(VERSIONS(), orderBy('ts', 'desc'), limit(60)));
+        S._versions = qs.docs.map(d => ({ id: d.id, ...d.data() }));
+        $('versionsList').innerHTML = S._versions.length ? S._versions.map((v, i) => `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-2xl border border-fin-border">
+                <div class="min-w-0"><div class="text-[14px] font-semibold">${new Date(v.ts).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
+                <div class="text-[12px] text-fin-muted truncate">${esc(v.reason)} · family ${(v.familyTotal ?? 0).toFixed(1)}L</div></div>
+                <div class="flex gap-1 shrink-0"><button class="btn-soft !py-1.5 !px-3 !text-[12px]" onclick="window.downloadVersion(${i})">Download</button><button class="btn-primary !py-1.5 !px-3 !text-[12px]" onclick="window.restoreVersion(${i})">Restore</button></div>
+            </div>`).join('') : '<p class="text-fin-muted text-[13px]">No versions yet. They appear as you make changes.</p>';
+    } catch (e) { $('versionsList').innerHTML = `<p class="text-red-500 text-[13px]">Couldn't load versions: ${esc(e.message)}</p>`; }
+};
+window.restoreVersion = async (i) => {
+    const v = S._versions[i];
+    const ok = await choice('Restore this version?', `Everything goes back to how it was on ${new Date(v.ts).toLocaleString('en-IN')}. A copy of the current state is saved first, so this can be undone.`, [{ label: 'Restore', value: true, primary: true }, { label: 'Cancel', value: false }]);
+    if (!ok) return;
+    await addVersion(S.app, 'Before restoring an older version');
+    mutate(() => { S.app = migrate(JSON.parse(v.appState)); }, 'Version restored');
+    window.closeModal('versionsModal');
+};
+window.downloadVersion = (i) => { const v = S._versions[i]; downloadFile(`portfolio-version-${v.ts.slice(0, 16).replace(/[:T]/g, '-')}.json`, JSON.stringify(JSON.parse(v.appState), null, 1), 'application/json'); };
+
+// ---------- Google Sheet backup ----------
+let sheetTimer = null;
+function scheduleSheetBackup() { clearTimeout(sheetTimer); sheetTimer = setTimeout(() => sendSheetBackup(false), 5000); }
+function sheetPayload() {
+    const holdings = [];
+    for (const p of Object.values(S.app.portfolios)) {
+        const c = portfolioCalc(p);
+        p.data.forEach(it => {
+            const cat = p.categories.find(x => x.id === it.category) || { title: it.category, id: it.category };
+            holdings.push([p.name, cat.title, CLASSES[clsOf(cat)]?.title || '', it.fundName, it.type, +it.value.toFixed(4), +pct(it.value, c.total).toFixed(2), it.isSleeve ? `${it.sleevePercent}% portion` : '']);
+        });
+    }
+    const f = familyCalc();
+    const portfolios = {}; f.people.forEach(p => portfolios[p.name] = +p.total.toFixed(4));
+    const classes = {}; Object.entries(f.byCls).forEach(([k, v]) => classes[CLASSES[k].title] = +v.toFixed(4));
+    return { token: S.app.settings.sheetToken || '', ts: new Date().toISOString(), date: todayKey(), family: { total: +f.total.toFixed(4), financial: +(f.total - f.illiquid).toFixed(4), realEstate: +f.illiquid.toFixed(4) }, portfolios, classes, holdings, json: JSON.stringify(S.app) };
+}
+async function sendSheetBackup(manual) {
+    const url = S.app.settings.sheetUrl;
+    if (!url) { if (manual) showToast('Add your Google Sheet backup URL first.'); return; }
+    try {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(sheetPayload()) });
+        const t = await r.text(); let j = {}; try { j = JSON.parse(t); } catch { }
+        if (!j.ok) throw new Error(j.error || 'Unexpected reply from the Sheet');
+        localStorage.setItem('pt_sheet_last', new Date().toISOString());
+        if (manual) showToast('Backed up to Google Sheet');
+    } catch (e) {
+        console.warn('Sheet backup failed', e);
+        localStorage.setItem('pt_sheet_err', `${new Date().toLocaleString('en-IN')}: ${e.message}`);
+        if (manual) showToast(`Sheet backup failed: ${e.message}`);
+    }
+    updateSheetStatus();
+}
+function updateSheetStatus() {
+    const last = localStorage.getItem('pt_sheet_last');
+    $('sheetStatus').innerText = last ? `Last backup from this device: ${new Date(last).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : (S.app?.settings.sheetUrl ? 'No backup from this device yet' : 'Not set up');
+}
+window.backupNow = () => sendSheetBackup(true);
+window.saveSheetSettings = () => {
+    mutate(() => { S.app.settings.sheetUrl = $('sheetUrl').value.trim(); S.app.settings.sheetToken = $('sheetToken').value.trim(); }, 'Backup settings saved');
+};
+window.openSettings = () => {
+    $('sheetUrl').value = S.app.settings.sheetUrl || ''; $('sheetToken').value = S.app.settings.sheetToken || '';
+    $('dedupeToggle').checked = !!S.app.settings.dedupeShared;
+    $('whoAmI').innerText = S.user ? `Signed in as ${S.user.email}` : '';
+    updateSheetStatus(); $('settingsModal').classList.add('active');
+};
+window.setDedupe = (v) => mutate(() => { S.app.settings.dedupeShared = v; });
+
+// ---------- Files ----------
+function downloadFile(name, content, type) {
+    const blob = new Blob([content], { type }); const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+window.downloadJSON = () => downloadFile(`portfolio-backup-${todayKey()}.json`, JSON.stringify(S.app, null, 1), 'application/json');
+window.restoreJSON = (e) => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    const rd = new FileReader();
+    rd.onload = async () => {
+        try {
+            let data = JSON.parse(rd.result); if (data.appState) data = data.appState;
+            if (!data.portfolios) throw new Error('No portfolios in this file');
+            const ok = await choice('Restore from file?', `This replaces all ${Object.keys(data.portfolios).length} portfolios with the file's contents. The current state is saved in Version history first.`, [{ label: 'Restore', value: true, primary: true }, { label: 'Cancel', value: false }]);
+            if (!ok) return;
+            await addVersion(S.app, 'Before restoring from a file');
+            mutate(() => { S.app = migrate(data); }, 'Restored from file');
+            window.closeModal('settingsModal');
+        } catch (err) { showToast(`Couldn't read that file: ${err.message}`); }
+    };
+    rd.readAsText(file);
+};
+function csvCell(v) { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
+window.exportCSV = () => {
+    const rows = [['Category', 'Fund Name', 'Type', 'Value (Lakhs)', 'Is Sleeve', 'Sleeve Percent', 'Parent ID', 'ID', 'Portfolio']];
+    const list = S.viewId === FAMILY ? Object.values(S.app.portfolios) : [P()];
+    list.forEach(p => { portfolioCalc(p); p.data.forEach(i => rows.push([i.category, i.fundName, i.type, +i.value.toFixed(4), !!i.isSleeve, i.isSleeve ? i.sleevePercent : '', i.parentId ?? '', i.id, p.name])); });
+    const name = S.viewId === FAMILY ? 'family' : P().name.replace(/[^\w]+/g, '_');
+    downloadFile(`portfolio_${name}_${todayKey()}.csv`, rows.map(r => r.map(csvCell).join(',')).join('\n'), 'text/csv');
+    showToast('Exported CSV');
+};
+function parseCSV(text) {
+    const rows = []; let row = [], f = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+        else if (c === '"') q = true;
+        else if (c === ',') { row.push(f); f = ''; }
+        else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+        else f += c;
+    }
+    if (f !== '' || row.length) { row.push(f); rows.push(row); }
+    return rows.filter(r => r.some(x => x.trim() !== ''));
+}
+window.importCSV = (e) => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    const rd = new FileReader();
+    rd.onload = async () => {
+        try {
+            const rows = parseCSV(rd.result); if (rows.length < 2) throw new Error('No rows found');
+            const h = rows[0].map(x => x.trim().toLowerCase());
+            const col = (...names) => h.findIndex(x => names.some(n => x.startsWith(n)));
+            const C = { cat: col('category', 'bucket'), name: col('fund name', 'holding', 'name'), type: col('type'), val: col('value'), sl: col('is sleeve', 'is portion'), slp: col('sleeve percent', 'portion %'), par: col('parent id'), id: col('id') };
+            if (C.name < 0 || C.val < 0) throw new Error('Need at least "Fund Name" and "Value (Lakhs)" columns');
+            const recs = rows.slice(1).map((r, i) => ({ oldId: C.id >= 0 && r[C.id] ? r[C.id].trim() : String(i + 1), category: (C.cat >= 0 ? r[C.cat] : '').trim(), fundName: (r[C.name] || '').trim(), type: (C.type >= 0 ? r[C.type] : '').trim(), value: parseFloat(r[C.val]) || 0, isSleeve: C.sl >= 0 && /true|yes|1/i.test(r[C.sl] || ''), sleevePercent: C.slp >= 0 ? parseFloat(r[C.slp]) || 0 : 0, parentOld: C.par >= 0 ? (r[C.par] || '').trim() : '' }));
+            const mode = await choice('Import CSV', `${recs.length} holdings found. Replace everything in “${P().name}”, or add them to what's there?`, [{ label: 'Add to existing', value: 'add', primary: true }, { label: 'Replace all holdings', value: 'replace', danger: true }, { label: 'Cancel', value: null }]);
+            if (!mode) return;
+            mutate(() => {
+                const p = P();
+                if (mode === 'replace') p.data = [];
+                const idMap = {}; let nid = nextId(p.data);
+                recs.forEach(r => {
+                    let cid = r.category || p.categories[0]?.id || 'other';
+                    let cat = p.categories.find(c => c.id === cid || c.title.toLowerCase() === cid.toLowerCase());
+                    if (!cat) { cat = { id: cid.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title: cid.replace(/[-_]+/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase()), hex: '#64748b', target: 0 }; cat.cls = guessCls(cat); p.categories.push(cat); }
+                    idMap[r.oldId] = nid;
+                    p.data.push({ id: nid++, category: cat.id, fundName: r.fundName || 'Holding', type: r.type, value: r.value, isSleeve: r.isSleeve, sleevePercent: r.sleevePercent, _parentOld: r.parentOld });
+                });
+                p.data.forEach(d => { if ('_parentOld' in d) { if (d.isSleeve) { d.parentId = idMap[d._parentOld] ?? null; if (d.parentId == null) d.isSleeve = false; } delete d._parentOld; } });
+            }, `Imported ${recs.length} holdings`);
+        } catch (err) { showToast(`Import failed: ${err.message}`); }
+    };
+    rd.readAsText(file);
+};
+
+// ---------- UI actions ----------
+window.switchView = (id) => {
+    if (id !== FAMILY && !S.app.portfolios[id]) return;
+    S.viewId = id; S.filter = null; localStorage.setItem('pt_view', id);
+    render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+window.setUnit = (u) => mutate(() => { if (S.viewId === FAMILY) S.app.settings.familyUnit = u; else P().unit = u; });
+window.setIncludeIlliquid = (v) => { S.includeIlliquid = v; localStorage.setItem('pt_incl_illiquid', v); render(); };
+window.saveNotes = (val) => {
+    const cur = S.viewId === FAMILY ? S.app.settings.familyNotes : P().notes;
+    if ((cur || '') === val) return;
+    mutate(() => { if (S.viewId === FAMILY) S.app.settings.familyNotes = val; else P().notes = val; }, 'Notes saved');
+};
+window.updateItem = (id, field, value) => {
+    const item = P().data.find(i => i.id === id); if (!item) return;
+    mutate(() => {
+        if (field === 'value') item.value = fromInput(value);
+        else if (field === 'sleevePercent') item.sleevePercent = parseFloat(value) || 0;
+        else item[field] = String(value).trim();
+    });
+};
+window.updateTarget = (catId, v) => { const c = P().categories.find(x => x.id === catId); if (c) mutate(() => { c.target = parseFloat(v) || 0; }); };
+window.deleteItem = (id) => {
+    const p = P(); const it = p.data.find(i => i.id === id); if (!it) return;
+    mutate(() => {
+        p.data = p.data.filter(i => i.id !== id && !(i.isSleeve && i.parentId === id));
+    });
+    showToast(`Deleted “${it.fundName}”`, { label: 'Undo', fn: window.undo });
+};
+
+// Drag to reorder, or drop on another bucket to move it there
+window.dragStart = (e, id) => { S.dragId = id; e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('dragging'); };
+window.dragEnd = (e) => { e.currentTarget.classList.remove('dragging'); S.dragId = null; document.querySelectorAll('.drop-target').forEach(x => x.classList.remove('drop-target')); };
+window.dragOver = (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; e.currentTarget.closest('.category-block')?.classList.add('drop-target'); };
+window.dragLeave = (e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('drop-target'); };
+window.drop = (e, targetId, catId) => {
+    e.preventDefault(); e.stopPropagation();
+    document.querySelectorAll('.drop-target').forEach(x => x.classList.remove('drop-target'));
+    const p = P(); const dId = S.dragId; if (!dId || dId === targetId) return;
+    const di = p.data.findIndex(i => i.id === dId); const item = p.data[di]; if (!item) return;
+    const moved = item.category !== catId;
+    mutate(() => {
+        p.data.splice(di, 1);
+        item.category = catId;
+        if (targetId) { const ti = p.data.findIndex(i => i.id === targetId); p.data.splice(ti, 0, item); }
+        else { const li = p.data.findLastIndex(i => i.category === catId); p.data.splice(li > -1 ? li + 1 : p.data.length, 0, item); }
+    }, moved ? `Moved to ${p.categories.find(c => c.id === catId)?.title}` : null);
+};
+
+// Add / edit holding modal
+function fillCategorySelect(sel, selected) { sel.innerHTML = P().categories.map(c => `<option value="${esc(c.id)}" ${c.id === selected ? 'selected' : ''}>${esc(c.title)}</option>`).join(''); }
+window.toggleSleeveFields = () => {
+    const on = $('fIsSleeve').checked;
+    $('fSleeveWrap').classList.toggle('hidden', !on); $('fValueWrap').classList.toggle('hidden', on);
+};
+function fillParentSelect(selected, selfId) {
+    $('fParent').innerHTML = P().data.filter(d => !d.isSleeve && d.id !== selfId).map(d => `<option value="${d.id}" ${d.id === selected ? 'selected' : ''}>${esc(d.fundName)}</option>`).join('');
+}
+window.openAddModal = () => {
+    S.editId = null; $('itemModalTitle').innerText = 'Add Holding';
+    fillCategorySelect($('fCategory'), S.filter || P().categories[0]?.id);
+    $('fName').value = ''; $('fType').value = ''; $('fValue').value = ''; $('fIsSleeve').checked = false; $('fSleevePct').value = 10;
+    fillParentSelect(null, null);
+    $('fValueLbl').innerText = `Present value (${unit() === 'L' ? 'Lakhs' : 'Crores'})`;
+    $('fDelete').classList.add('hidden'); window.toggleSleeveFields();
+    $('itemModal').classList.add('active'); setTimeout(() => $('fName').focus(), 50);
+};
+window.openEditModal = (id) => {
+    const it = P().data.find(i => i.id === id); if (!it) return;
+    S.editId = id; $('itemModalTitle').innerText = 'Edit Holding';
+    fillCategorySelect($('fCategory'), it.category);
+    $('fName').value = it.fundName; $('fType').value = it.type || ''; $('fValue').value = toInput(it.value);
+    $('fIsSleeve').checked = !!it.isSleeve; $('fSleevePct').value = it.sleevePercent || 0; fillParentSelect(it.parentId, id);
+    $('fValueLbl').innerText = `Present value (${unit() === 'L' ? 'Lakhs' : 'Crores'})`;
+    $('fDelete').classList.remove('hidden'); window.toggleSleeveFields();
+    $('itemModal').classList.add('active');
+};
+window.saveItemModal = () => {
+    const p = P(); const cat = $('fCategory').value; if (!cat) return showToast('Create a bucket first.');
+    const isSleeve = $('fIsSleeve').checked; const parentId = parseInt($('fParent').value);
+    if (isSleeve && isNaN(parentId)) return showToast('Pick the holding this is a portion of.');
+    const fields = { category: cat, fundName: $('fName').value.trim() || 'New Asset', type: $('fType').value.trim(), isSleeve };
+    if (isSleeve) Object.assign(fields, { parentId, sleevePercent: parseFloat($('fSleevePct').value) || 0 });
+    else Object.assign(fields, { value: fromInput($('fValue').value), parentId: undefined, sleevePercent: undefined });
+    mutate(() => {
+        if (S.editId == null) p.data.push({ id: nextId(p.data), value: 0, ...fields });
+        else { const it = p.data.find(i => i.id === S.editId); Object.assign(it, fields); if (!isSleeve) { delete it.parentId; delete it.sleevePercent; delete it.parentCategory; } }
+    }, S.editId == null ? 'Holding added' : 'Holding updated');
+    window.closeModal('itemModal');
+};
+window.deleteFromModal = () => { window.closeModal('itemModal'); window.deleteItem(S.editId); };
+
+// Buckets
+const clsOptions = (sel) => Object.entries(CLASSES).map(([k, c]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${c.title}</option>`).join('');
+window.openCategoriesModal = () => {
+    const p = P();
+    $('categoriesList').innerHTML = p.categories.map(c => `
+        <div class="flex items-center gap-2 p-2.5 border border-fin-border rounded-2xl flex-wrap">
+            <input type="color" value="${esc(c.hex)}" class="w-8 h-8 rounded-lg cursor-pointer bg-transparent shrink-0" onchange="window.updateCategory('${esc(c.id)}','hex',this.value)">
+            <input type="text" value="${esc(c.title)}" class="modal-input !py-2 flex-1 min-w-[110px]" onchange="window.updateCategory('${esc(c.id)}','title',this.value)">
+            <input type="number" step="any" value="${Number(c.target) || 0}" class="modal-input !py-2 !w-20" title="Target %" onchange="window.updateCategory('${esc(c.id)}','target',this.value)">
+            <select class="modal-input !py-2 !w-auto text-[12px]" title="Counts as" onchange="window.updateCategory('${esc(c.id)}','cls',this.value)">${clsOptions(clsOf(c))}</select>
+            <button onclick="window.deleteCategory('${esc(c.id)}')" class="icon-btn hover:!text-red-500" title="Delete bucket"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+        </div>`).join('');
+    const sum = p.categories.reduce((s, c) => s + (Number(c.target) || 0), 0);
+    $('targetSum').innerHTML = `Targets add up to <span class="${Math.abs(sum - 100) < 0.01 ? 'text-emerald-500' : 'text-amber-500'}">${+sum.toFixed(2)}%</span>`;
+    $('newCatCls').innerHTML = clsOptions('other');
+    lucide.createIcons(); $('categoriesModal').classList.add('active');
+};
+window.updateCategory = (id, field, v) => {
+    const c = P().categories.find(x => x.id === id); if (!c) return;
+    mutate(() => { c[field] = field === 'target' ? (parseFloat(v) || 0) : (field === 'title' ? v.trim() : v); });
+    window.openCategoriesModal();
+};
+window.addCategory = () => {
+    const title = $('newCatTitle').value.trim(); if (!title) return showToast('Give the bucket a name.');
+    const p = P(); let id = title.toLowerCase().replace(/[^a-z0-9]+/g, '-'); while (p.categories.find(c => c.id === id)) id += '-2';
+    mutate(() => p.categories.push({ id, title, hex: $('newCatColor').value, target: parseFloat($('newCatTarget').value) || 0, cls: $('newCatCls').value }), 'Bucket added');
+    $('newCatTitle').value = ''; $('newCatTarget').value = ''; window.openCategoriesModal();
+};
+window.deleteCategory = (id) => {
+    const p = P();
+    if (p.data.some(f => f.category === id)) return showToast('Move or delete the holdings in this bucket first.');
+    mutate(() => { p.categories = p.categories.filter(c => c.id !== id); }, 'Bucket deleted'); window.openCategoriesModal();
+};
+
+// Portfolios
+window.openPortfolioActionModal = (type) => {
+    S.pAction = type;
+    $('portfolioActionTitle').innerText = type === 'rename' ? 'Rename Portfolio' : 'New Portfolio';
+    $('portfolioActionInput').value = type === 'rename' ? P().name : '';
+    $('portfolioActionButton').innerText = type === 'rename' ? 'Rename' : 'Create';
+    $('portfolioActionModal').classList.add('active'); setTimeout(() => $('portfolioActionInput').focus(), 50);
+};
+window.savePortfolioAction = () => {
+    const v = $('portfolioActionInput').value.trim(); if (!v) return showToast('Portfolio name required.');
+    if (S.pAction === 'rename') mutate(() => { P().name = v; }, 'Portfolio renamed');
+    else { const id = 'p' + Date.now(); mutate(() => { S.app.portfolios[id] = freshPortfolio(v); }, 'Portfolio created'); window.switchView(id); }
+    window.closeModal('portfolioActionModal');
+};
+window.deletePortfolio = async () => {
+    if (Object.keys(S.app.portfolios).length <= 1) return showToast("Can't delete your only portfolio. Rename it instead.");
+    const ok = await choice('Delete portfolio?', `“${P().name}” and all its holdings will be removed. You can undo this right after, or restore it later from Version history.`, [{ label: 'Delete', value: true, danger: true }, { label: 'Cancel', value: false }]);
+    if (!ok) return;
+    const id = S.viewId;
+    mutate(() => { delete S.app.portfolios[id]; S.viewId = Object.keys(S.app.portfolios)[0]; });
+    showToast('Portfolio deleted', { label: 'Undo', fn: () => { window.undo(); window.switchView(id); } });
+};
+
+window.toggleTheme = () => {
+    S.dark = !S.dark; localStorage.setItem('pt_theme', S.dark ? 'dark' : 'light'); applyTheme(); render();
+};
+function applyTheme() { document.documentElement.classList.toggle('dark', S.dark); $('themeIcon').setAttribute('data-lucide', S.dark ? 'sun' : 'moon'); }
+window.toggleCompactView = () => { S.compact = !S.compact; localStorage.setItem('pt_compact_view', S.compact); render(); };
+
+// ---------- Auth & startup ----------
+window.signIn = async () => {
+    try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+    catch (e) {
+        if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') return signInWithRedirect(auth, new GoogleAuthProvider());
+        if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') $('authMsg').innerText = `Sign-in failed: ${e.message}`;
+    }
+};
+window.signOutUser = async () => { localStorage.removeItem('pt_cache_v2'); await signOut(auth); location.reload(); };
+
+function showAuth(msg, signInVisible, switchVisible) {
+    $('authScreen').style.display = 'flex'; $('authMsg').innerText = msg;
+    $('signInBtn').classList.toggle('hidden', !signInVisible); $('signOutBtn2').classList.toggle('hidden', !switchVisible);
+}
+function showApp() { $('authScreen').style.display = 'none'; $('mainApp').classList.remove('opacity-0'); }
+
+let unsub = null;
+async function start(user) {
+    S.user = user;
+    const cached = JSON.parse(localStorage.getItem('pt_cache_v2') || 'null');
+    if (cached?.app) { S.app = migrate(cached.app); S.rev = cached.rev || 0; showApp(); render(); }
+    let snap;
+    try { snap = await getDoc(MAIN()); }
+    catch (e) {
+        if (e.code === 'permission-denied') { localStorage.removeItem('pt_cache_v2'); return showAuth(`${user.email} doesn't have access to this tracker.`, false, true); }
+        if (S.app) { setDot('error'); showToast('Offline — showing the last saved copy.'); return; }
+        return showAuth(`Couldn't load your data: ${e.message}`, true, true);
+    }
+    const d = snap.exists() ? snap.data() : null;
+    const needsMigration = !d || (d.appState?.schemaVersion || 1) < SCHEMA;
+    if (d) { S.app = migrate(d.appState); S.rev = d.rev || 0; } else { S.app = freshApp(); S.rev = 0; }
+    showApp(); render();
+    await loadHistory(); renderEvolution();
+    if (needsMigration) {
+        if (d) await addVersion(d.appState, 'Before upgrade to v2 (original data)');
+        await saveNow();
+        showToast(d ? 'Upgraded: Appa & Amma now Equity + Debt only' : 'Welcome — add your first holding');
+    } else if (!S.history.some(h => h.date === todayKey())) {
+        writeSnapshot().then(renderEvolution);
+    }
+    unsub?.();
+    unsub = onSnapshot(MAIN(), (s) => {
+        if (s.metadata.hasPendingWrites || !s.exists()) return;
+        const r = s.data().rev || 0;
+        if (r > S.rev && !S.saving && !S.saveTimer) { adoptRemote(s.data()); showToast('Updated from another device'); }
+    }, (e) => console.warn('Live sync error', e));
+}
+
+applyTheme(); lucide.createIcons();
+onAuthStateChanged(auth, (user) => {
+    if (user && !user.isAnonymous) start(user);
+    else showAuth('Sign in once on this device. It stays signed in after that.', true, false);
+});
+</script>
+</body>
+</html>

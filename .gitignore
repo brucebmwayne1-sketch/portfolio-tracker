@@ -1,0 +1,5 @@
+# Publish ONLY the app page. Everything else (data backups, test files, the Sheet script with its token) stays local.
+*
+!.gitignore
+!index.html
+!README.md
