@@ -180,8 +180,25 @@
                 <div class="w-full lg:w-1/3 flex flex-col justify-center" id="legendContainer"></div>
             </div>
 
+            <!-- Family: per-person cards -->
+            <section id="peopleSection" class="mb-14 hidden">
+                <h3 class="text-2xl font-bold tracking-tight mb-6">By Portfolio</h3>
+                <div id="peopleGrid" class="grid grid-cols-1 md:grid-cols-3 gap-5"></div>
+                <div id="sharedNote" class="text-[12px] text-fin-muted mt-4"></div>
+            </section>
+
+            <!-- Holdings -->
+            <div class="flex flex-wrap items-end justify-between gap-3 mb-8">
+                <h3 class="text-2xl font-bold tracking-tight" id="holdingsTitle">Allocation Map</h3>
+                <div class="flex gap-3" id="holdingsActions">
+                    <button onclick="window.openCategoriesModal()" class="btn-soft flex items-center gap-2"><i data-lucide="tags" class="w-4 h-4 text-fin-muted"></i> Buckets</button>
+                    <button onclick="window.openAddModal()" class="btn-primary flex items-center gap-2 !py-2.5"><i data-lucide="plus" class="w-4 h-4"></i> Add Asset</button>
+                </div>
+            </div>
+            <div id="categoriesContainer" class="columns-1 lg:columns-2 gap-6 lg:gap-8 w-full"></div>
+
             <!-- Evolution -->
-            <section class="mb-14 card p-5 md:p-8">
+            <section class="mt-14 card p-5 md:p-8">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                     <div>
                         <h3 class="text-xl font-bold tracking-tight flex items-center gap-2"><i data-lucide="trending-up" class="w-5 h-5 text-blue-500"></i> Portfolio Evolution</h3>
@@ -206,22 +223,6 @@
                 <p class="text-[11px] text-fin-muted mt-4">Changes include new money you add or take out, not just market returns.</p>
             </section>
 
-            <!-- Family: per-person cards -->
-            <section id="peopleSection" class="mb-14 hidden">
-                <h3 class="text-2xl font-bold tracking-tight mb-6">By Portfolio</h3>
-                <div id="peopleGrid" class="grid grid-cols-1 md:grid-cols-3 gap-5"></div>
-                <div id="sharedNote" class="text-[12px] text-fin-muted mt-4"></div>
-            </section>
-
-            <!-- Holdings -->
-            <div class="flex flex-wrap items-end justify-between gap-3 mb-8">
-                <h3 class="text-2xl font-bold tracking-tight" id="holdingsTitle">Allocation Map</h3>
-                <div class="flex gap-3" id="holdingsActions">
-                    <button onclick="window.openCategoriesModal()" class="btn-soft flex items-center gap-2"><i data-lucide="tags" class="w-4 h-4 text-fin-muted"></i> Buckets</button>
-                    <button onclick="window.openAddModal()" class="btn-primary flex items-center gap-2 !py-2.5"><i data-lucide="plus" class="w-4 h-4"></i> Add Asset</button>
-                </div>
-            </div>
-            <div id="categoriesContainer" class="columns-1 lg:columns-2 gap-6 lg:gap-8 w-full"></div>
 
             <!-- Notes -->
             <div class="mt-14">
@@ -462,8 +463,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 const P = () => S.viewId === FAMILY ? null : S.app.portfolios[S.viewId];
 const unit = () => S.viewId === FAMILY ? (S.app.settings.familyUnit || 'L') : (P()?.unit || 'L');
 const fmt = (lakhs, u = unit()) => u === 'L' ? (lakhs).toFixed(1) : (lakhs / 100).toFixed(2);
-const toInput = (lakhs) => unit() === 'L' ? +lakhs.toFixed(2) : +(lakhs / 100).toFixed(4);
-const fromInput = (v) => (parseFloat(v) || 0) * (unit() === 'L' ? 1 : 100);
+// Individual holdings are always entered and shown in lakhs; only totals follow the L/Cr switch.
+const toInput = (lakhs) => +lakhs.toFixed(2);
+const fromInput = (v) => parseFloat(v) || 0;
 const pct = (a, b) => b > 0 ? (a / b) * 100 : 0;
 const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const normName = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -611,13 +613,11 @@ function renderSelector() {
 function renderLegend(vis) {
     const box = $('legendContainer');
     box.innerHTML = vis.segs.filter(s => s.value > 0.0001 || s.target > 0).map(s => {
-        const p = pct(s.value, vis.base); const t = s.target * vis.tScale; const diff = p - t;
-        const dc = Math.abs(diff) < 0.5 ? 'text-fin-muted' : (diff > 0 ? 'text-emerald-500' : 'text-red-500');
+        const p = pct(s.value, vis.base);
         const dim = S.filter && S.filter !== s.id ? 'opacity-20' : '';
         return `<div class="flex items-center justify-between py-3 border-b border-fin-border last:border-0 group transition-all ${dim}">
             <div class="flex items-center gap-3 min-w-0"><div class="w-3 h-3 rounded-full shrink-0" style="background:${esc(s.hex)}"></div><span class="text-[15px] font-medium truncate">${esc(s.title)}</span></div>
             <div class="flex items-center gap-4 tabular-nums shrink-0">
-                <span class="text-[11px] ${dc} font-bold w-24 text-right" title="Target ${t.toFixed(0)}%">${t > 0 || p > 0 ? `${diff > 0 ? '+' : ''}${diff.toFixed(0)}% vs ${t.toFixed(0)}%` : ''}</span>
                 <span class="text-[16px] font-bold w-16 text-right">${fmt(s.value)}</span>
                 <span class="text-[13px] font-bold text-fin-muted w-10 text-right">${p.toFixed(0)}%</span>
             </div></div>`;
@@ -666,7 +666,7 @@ function renderCategories(vis) {
             <div class="flex flex-col gap-3 px-2 mb-1">
                 <div class="flex justify-between items-end gap-3">
                     <div class="flex items-center gap-3 min-w-0"><div class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${esc(cat.hex)}"></div><h2 class="text-[16px] font-bold tracking-tight truncate">${esc(cat.title)}</h2>${hiddenByToggle ? '<span class="badge">not in allocation</span>' : ''}</div>
-                    <div class="flex items-baseline gap-3 tabular-nums shrink-0"><span class="text-2xl font-bold tracking-tight">${fmt(catTotal)}</span><span class="text-[12px] font-bold text-fin-muted">${catP.toFixed(0)}%</span></div>
+                    <div class="flex items-baseline gap-3 tabular-nums shrink-0"><span class="text-2xl font-bold tracking-tight">${fmt(catTotal)}${u !== 'L' ? '<span class="text-base text-fin-muted ml-0.5">Cr</span>' : ''}</span><span class="text-[12px] font-bold text-fin-muted">${catP.toFixed(0)}%</span></div>
                 </div>
                 <div class="flex items-center gap-4">
                     <div class="flex-1 h-1 rounded-full overflow-hidden" style="background:var(--fin-border)"><div class="h-full rounded-full transition-all duration-700" style="width:${bar}%;background:${esc(cat.hex)}"></div></div>
@@ -691,7 +691,7 @@ function renderCategories(vis) {
                         <div class="flex items-center text-orange-500 dark:text-orange-400 bg-orange-500/10 px-2 py-1 rounded-lg border border-orange-500/20">
                             <input type="number" step="any" class="input-seamless text-right font-bold ${z.sub} w-8 !p-0 !m-0" value="${Number(item.sleevePercent) || 0}" onchange="window.updateItem(${item.id}, 'sleevePercent', this.value)"><span class="${z.sub} font-bold ml-0.5">%</span>
                         </div>
-                        <span class="${z.main} font-bold text-orange-600 dark:text-orange-300 w-16 text-right" title="Calculated from the parent holding">${fmt(item.value)}${u}</span>
+                        <span class="${z.main} font-bold text-orange-600 dark:text-orange-300 w-16 text-right" title="Calculated from the parent holding">${fmt(item.value, 'L')}L</span>
                         ${actions}
                     </div></div>`;
             } else {
@@ -702,7 +702,7 @@ function renderCategories(vis) {
                         ${!S.compact ? `<input type="text" class="input-seamless ${z.sub} font-medium text-fin-muted" value="${esc(item.type)}" onchange="window.updateItem(${item.id}, 'type', this.value)">` : ''}
                     </div>
                     <div class="flex items-center ${z.gap} shrink-0 tabular-nums">
-                        <input type="number" step="any" class="input-seamless text-right font-bold ${z.main} w-16" value="${toInput(item.value)}" onchange="window.updateItem(${item.id}, 'value', this.value)" title="Value in ${u === 'L' ? 'lakhs' : 'crores'}">
+                        <input type="number" step="any" class="input-seamless text-right font-bold ${z.main} w-16" value="${toInput(item.value)}" onchange="window.updateItem(${item.id}, 'value', this.value)" title="Value in lakhs">${u !== 'L' ? `<span class="${z.sub} font-bold text-fin-muted -ml-1">L</span>` : ''}
                         <span class="${z.sub} font-bold text-fin-muted w-9 text-right hidden sm:inline-block">${ap}%</span>
                         <span class="flex">${actions}</span>
                     </div></div>`;
@@ -733,7 +733,7 @@ function renderFamilyHoldings(f, vis) {
         const seen = new Set();
         html += `<div class="category-block flex flex-col gap-2 break-inside-avoid mb-7 ${dim}">
             <div class="flex justify-between items-end px-2 mb-1"><div class="flex items-center gap-3"><div class="w-2.5 h-2.5 rounded-full" style="background:${cl.hex}"></div><h2 class="text-[16px] font-bold tracking-tight">${cl.title}</h2>${hidden ? '<span class="badge">not in allocation</span>' : ''}</div>
-            <div class="flex items-baseline gap-3 tabular-nums"><span class="text-2xl font-bold">${fmt(val)}</span><span class="text-[12px] font-bold text-fin-muted">${p.toFixed(0)}%</span></div></div>
+            <div class="flex items-baseline gap-3 tabular-nums"><span class="text-2xl font-bold">${fmt(val)}${unit() !== 'L' ? '<span class="text-base text-fin-muted ml-0.5">Cr</span>' : ''}</span><span class="text-[12px] font-bold text-fin-muted">${p.toFixed(0)}%</span></div></div>
             <div class="card !rounded-3xl overflow-hidden py-2">`;
         rows.sort((a, b) => b.it.value - a.it.value).forEach(({ it, owner, pid }) => {
             const key = normName(it.fundName);
@@ -744,7 +744,7 @@ function renderFamilyHoldings(f, vis) {
                 <div class="flex items-center gap-2 shrink-0 tabular-nums">
                     ${isShared ? `<span class="badge" title="Same name in more than one portfolio">${countedTwice && S.app.settings.dedupeShared ? 'shared · not counted again' : 'shared'}</span>` : ''}
                     <button class="badge hover:text-fin-text" onclick="window.switchView('${pid}')">${esc(owner)}</button>
-                    <span class="${z.main} font-bold w-16 text-right">${fmt(it.value)}</span>
+                    <span class="${z.main} font-bold w-16 text-right">${fmt(it.value, 'L')}${unit() !== 'L' ? 'L' : ''}</span>
                 </div></div>`;
         });
         html += `</div></div>`;
@@ -1152,7 +1152,7 @@ window.openAddModal = () => {
     fillCategorySelect($('fCategory'), S.filter || P().categories[0]?.id);
     $('fName').value = ''; $('fType').value = ''; $('fValue').value = ''; $('fIsSleeve').checked = false; $('fSleevePct').value = 10;
     fillParentSelect(null, null);
-    $('fValueLbl').innerText = `Present value (${unit() === 'L' ? 'Lakhs' : 'Crores'})`;
+    $('fValueLbl').innerText = 'Present value (Lakhs)';
     $('fDelete').classList.add('hidden'); window.toggleSleeveFields();
     $('itemModal').classList.add('active'); setTimeout(() => $('fName').focus(), 50);
 };
@@ -1162,7 +1162,7 @@ window.openEditModal = (id) => {
     fillCategorySelect($('fCategory'), it.category);
     $('fName').value = it.fundName; $('fType').value = it.type || ''; $('fValue').value = toInput(it.value);
     $('fIsSleeve').checked = !!it.isSleeve; $('fSleevePct').value = it.sleevePercent || 0; fillParentSelect(it.parentId, id);
-    $('fValueLbl').innerText = `Present value (${unit() === 'L' ? 'Lakhs' : 'Crores'})`;
+    $('fValueLbl').innerText = 'Present value (Lakhs)';
     $('fDelete').classList.remove('hidden'); window.toggleSleeveFields();
     $('itemModal').classList.add('active');
 };
