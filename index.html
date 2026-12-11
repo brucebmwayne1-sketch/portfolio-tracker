@@ -649,15 +649,15 @@ function renderDonut(vis) {
             meta.data.forEach((arc, i) => {
                 const share = pct(Math.max(0, segs[i].value), vis.base);
                 if (share < 3 || (S.filter && S.filter !== segs[i].id)) return;
-                const a = (arc.startAngle + arc.endAngle) / 2, r = arc.outerRadius + 14;
+                const a = (arc.startAngle + arc.endAngle) / 2, r = arc.outerRadius + 17;
                 const x = arc.x + Math.cos(a) * r, y = arc.y + Math.sin(a) * r;
-                ctx.textAlign = Math.abs(Math.cos(a)) < 0.3 ? 'center' : (Math.cos(a) > 0 ? 'left' : 'right');
+                ctx.textAlign = 'center';
                 ctx.fillText(`${share.toFixed(0)}%`, x, y);
             });
             ctx.restore();
         } }],
         options: {
-            responsive: true, maintainAspectRatio: false, cutout: '85%', layout: { padding: 26 },
+            responsive: true, maintainAspectRatio: false, cutout: '85%', layout: { padding: 32 },
             onHover: (e, el) => e.native.target.style.cursor = el[0] ? 'pointer' : 'default',
             onClick: (e, el) => { const id = el.length ? segs[el[0].index].id : null; S.filter = S.filter === id ? null : id; render(); },
             plugins: { legend: { display: false }, tooltip: { backgroundColor: th.tipBg, titleColor: th.tipTitle, bodyColor: th.tipBody, padding: 14, cornerRadius: 14,
