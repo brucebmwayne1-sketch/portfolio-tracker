@@ -379,16 +379,25 @@ const FAMILY = '__family';
 const SCHEMA = 2;
 
 // ---------- Asset classes (used for the Family view and real-estate toggle) ----------
-const CLASSES = {
-    'indian-equity': { title: 'Indian Equity', hex: '#3b82f6' },
-    'intl-equity':   { title: 'International Equity', hex: '#8b5cf6' },
-    'debt':          { title: 'Debt', hex: '#10b981' },
-    'cash':          { title: 'Cash', hex: '#f59e0b' },
-    'gold':          { title: 'Gold', hex: '#eab308' },
-    'crypto':        { title: 'Crypto', hex: '#06b6d4' },
-    'real-estate':   { title: 'Real Estate', hex: '#ec4899' },
-    'other':         { title: 'Other', hex: '#64748b' }
+// Asset-class colours: one hue per class, with a light-theme and a dark-theme step.
+// Hues and their order were checked with a colour-blind-safety validator for every
+// combination of classes that sits side by side in the donut (order matters: Gold
+// sits before Cash so it never touches Crypto).
+const CLASS_HUES = {
+    'indian-equity': ['#257de0', '#338ced'],  // blue
+    'intl-equity':   ['#f47230', '#e76624'],  // orange
+    'debt':          ['#00b894', '#00a888'],  // aqua
+    'gold':          ['#f2a600', '#d28e05'],  // yellow
+    'cash':          ['#6a4ce2', '#9887ef'],  // violet
+    'crypto':        ['#008a17', '#0aac23'],  // green
+    'real-estate':   ['#ee7fac', '#e24d8b'],  // magenta
+    'other':         ['#71717a', '#8b8b93']   // neutral grey
 };
+const CLASS_TITLES = { 'indian-equity': 'Indian Equity', 'intl-equity': 'International Equity', 'debt': 'Debt', 'gold': 'Gold', 'cash': 'Cash', 'crypto': 'Crypto', 'real-estate': 'Real Estate', 'other': 'Other' };
+const CLASSES = Object.fromEntries(Object.keys(CLASS_HUES).map(k => [k, { title: CLASS_TITLES[k], get hex() { return CLASS_HUES[k][S.dark ? 1 : 0]; } }]));
+// Bucket colours follow their asset class, unless the user picked a custom colour.
+const OLD_DEFAULT_HEX = new Set(['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#eab308', '#06b6d4', '#14b8a6', '#ec4899', '#64748b']);
+const bucketHex = (cat) => (!cat.hex || OLD_DEFAULT_HEX.has(String(cat.hex).toLowerCase())) ? CLASSES[clsOf(cat)]?.hex || CLASSES.other.hex : cat.hex;
 function guessCls(cat) {
     const s = `${cat.id} ${cat.title}`.toLowerCase();
     if (/real|estate|property|land/.test(s)) return 'real-estate';
@@ -555,7 +564,7 @@ function currentSegments() {
         return { total: f.total, illiquid: f.illiquid, segs, fam: f };
     }
     const p = P(); const c = portfolioCalc(p);
-    const segs = p.categories.map(cat => ({ id: cat.id, title: cat.title, hex: cat.hex, value: c.byCat[cat.id] || 0, target: Number(cat.target) || 0, illiquid: isIlliquid(cat) }));
+    const segs = p.categories.map(cat => ({ id: cat.id, title: cat.title, hex: bucketHex(cat), value: c.byCat[cat.id] || 0, target: Number(cat.target) || 0, illiquid: isIlliquid(cat) }));
     return { total: c.total, illiquid: c.illiquid, segs, calc: c };
 }
 function visibleBase(segs, total, illiquid) {
@@ -625,7 +634,7 @@ function renderLegend(vis) {
 }
 
 function chartTheme() {
-    return { border: S.dark ? '#0a0a0c' : '#ffffff', tipBg: S.dark ? 'rgba(24,24,27,0.95)' : '#ffffff', tipTitle: S.dark ? '#fff' : '#0f172a', tipBody: S.dark ? '#a1a1aa' : '#64748b', grid: S.dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)', tick: S.dark ? '#8b8b93' : '#71717a' };
+    return { border: S.dark ? '#0a0a0c' : '#ffffff', tipBg: S.dark ? 'rgba(24,24,27,0.95)' : '#ffffff', tipTitle: S.dark ? '#fff' : '#0f172a', tipBody: S.dark ? '#a1a1aa' : '#64748b', grid: S.dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)', tick: S.dark ? '#8b8b93' : '#71717a', label: S.dark ? '#d4d4d8' : '#3f3f46' };
 }
 function renderDonut(vis) {
     const th = chartTheme(); const segs = vis.segs;
@@ -634,8 +643,21 @@ function renderDonut(vis) {
     S.charts.donut = new Chart($('donutChart'), {
         type: 'doughnut',
         data: { labels: segs.map(s => s.title), datasets: [{ data: segs.map(s => Math.max(0, s.value)), backgroundColor: segs.map(s => S.filter && S.filter !== s.id ? 'rgba(100,116,139,0.12)' : s.hex), borderWidth: 0, hoverOffset: 6, borderRadius: 20, spacing: 4 }] },
+        plugins: [{ id: 'sliceLabels', afterDatasetsDraw(chart) {
+            const { ctx } = chart; const meta = chart.getDatasetMeta(0);
+            ctx.save(); ctx.font = '600 11px Inter, sans-serif'; ctx.fillStyle = th.label; ctx.textBaseline = 'middle';
+            meta.data.forEach((arc, i) => {
+                const share = pct(Math.max(0, segs[i].value), vis.base);
+                if (share < 3 || (S.filter && S.filter !== segs[i].id)) return;
+                const a = (arc.startAngle + arc.endAngle) / 2, r = arc.outerRadius + 14;
+                const x = arc.x + Math.cos(a) * r, y = arc.y + Math.sin(a) * r;
+                ctx.textAlign = Math.abs(Math.cos(a)) < 0.3 ? 'center' : (Math.cos(a) > 0 ? 'left' : 'right');
+                ctx.fillText(`${share.toFixed(0)}%`, x, y);
+            });
+            ctx.restore();
+        } }],
         options: {
-            responsive: true, maintainAspectRatio: false, cutout: '85%',
+            responsive: true, maintainAspectRatio: false, cutout: '85%', layout: { padding: 26 },
             onHover: (e, el) => e.native.target.style.cursor = el[0] ? 'pointer' : 'default',
             onClick: (e, el) => { const id = el.length ? segs[el[0].index].id : null; S.filter = S.filter === id ? null : id; render(); },
             plugins: { legend: { display: false }, tooltip: { backgroundColor: th.tipBg, titleColor: th.tipTitle, bodyColor: th.tipBody, padding: 14, cornerRadius: 14,
@@ -665,11 +687,11 @@ function renderCategories(vis) {
         html += `<div class="category-block flex flex-col gap-2 break-inside-avoid mb-7 ${dim}" ondragover="window.dragOver(event)" ondragleave="window.dragLeave(event)" ondrop="window.drop(event, null, '${esc(cat.id)}')">
             <div class="flex flex-col gap-3 px-2 mb-1">
                 <div class="flex justify-between items-end gap-3">
-                    <div class="flex items-center gap-3 min-w-0"><div class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${esc(cat.hex)}"></div><h2 class="text-[16px] font-bold tracking-tight truncate">${esc(cat.title)}</h2>${hiddenByToggle ? '<span class="badge">not in allocation</span>' : ''}</div>
+                    <div class="flex items-center gap-3 min-w-0"><div class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${esc(bucketHex(cat))}"></div><h2 class="text-[16px] font-bold tracking-tight truncate">${esc(cat.title)}</h2>${hiddenByToggle ? '<span class="badge">not in allocation</span>' : ''}</div>
                     <div class="flex items-baseline gap-3 tabular-nums shrink-0"><span class="text-2xl font-bold tracking-tight">${fmt(catTotal)}${u !== 'L' ? '<span class="text-base text-fin-muted ml-0.5">Cr</span>' : ''}</span><span class="text-[12px] font-bold text-fin-muted">${catP.toFixed(0)}%</span></div>
                 </div>
                 <div class="flex items-center gap-4">
-                    <div class="flex-1 h-1 rounded-full overflow-hidden" style="background:var(--fin-border)"><div class="h-full rounded-full transition-all duration-700" style="width:${bar}%;background:${esc(cat.hex)}"></div></div>
+                    <div class="flex-1 h-1 rounded-full overflow-hidden" style="background:var(--fin-border)"><div class="h-full rounded-full transition-all duration-700" style="width:${bar}%;background:${esc(bucketHex(cat))}"></div></div>
                     <div class="flex items-center gap-2 text-[10px] text-fin-muted font-bold shrink-0 uppercase tracking-widest">Target <input type="number" step="any" value="${Number(cat.target) || 0}" class="input-target tabular-nums" onchange="window.updateTarget('${esc(cat.id)}', this.value)"> %${vis.tScale !== 1 && !hiddenByToggle && tgt ? `<span class="normal-case tracking-normal font-semibold">(${tgt.toFixed(0)}% ex-RE)</span>` : ''}</div>
                 </div>
             </div>
@@ -762,7 +784,7 @@ function renderPeople(f) {
         const share = pct(p.total, f.people.reduce((s, x) => s + x.total, 0));
         const bars = p.cats.filter(c => S.includeIlliquid || !isIlliquid(c)).map(c => {
             const w = pct(Math.max(0, p.byCat[c.id] || 0), base);
-            return w > 0 ? `<div style="width:${w}%;background:${esc(c.hex)}" title="${esc(c.title)} ${w.toFixed(0)}%"></div>` : '';
+            return w > 0 ? `<div style="width:${w}%;background:${esc(bucketHex(c))}" title="${esc(c.title)} ${w.toFixed(0)}%"></div>` : '';
         }).join('');
         return `<button onclick="window.switchView('${p.pid}')" class="card !rounded-3xl p-6 text-left hover:border-blue-500/40 transition-all">
             <div class="text-[13px] font-bold text-fin-muted mb-2 truncate">${esc(p.name)}</div>
@@ -781,7 +803,7 @@ function snapshotNow() {
     const portfolios = {};
     for (const [pid, p] of Object.entries(S.app.portfolios)) {
         const c = portfolioCalc(p);
-        const catMeta = {}; p.categories.forEach(cat => catMeta[cat.id] = { title: cat.title, hex: cat.hex, illiquid: isIlliquid(cat) });
+        const catMeta = {}; p.categories.forEach(cat => catMeta[cat.id] = { title: cat.title, hex: bucketHex(cat), illiquid: isIlliquid(cat) });
         portfolios[pid] = { name: p.name, total: +c.total.toFixed(4), illiquid: +c.illiquid.toFixed(4), byCat: c.byCat, catMeta };
     }
     const f = familyCalc();
@@ -814,7 +836,7 @@ function evoSeries() {
         const segs = {};
         for (const [cid, v] of Object.entries(p.byCat || {})) {
             const live = cur?.categories.find(c => c.id === cid); const meta = p.catMeta?.[cid] || {};
-            segs[cid] = { v, title: live?.title || meta.title || cid, hex: live?.hex || meta.hex || '#64748b', illiquid: live ? isIlliquid(live) : !!meta.illiquid };
+            segs[cid] = { v, title: live?.title || meta.title || cid, hex: live ? bucketHex(live) : (meta.hex || '#64748b'), illiquid: live ? isIlliquid(live) : !!meta.illiquid };
         }
         return { date: h.date, total: p.total, illiquid: p.illiquid || 0, segs };
     }).filter(Boolean);
@@ -1187,7 +1209,7 @@ window.openCategoriesModal = () => {
     const p = P();
     $('categoriesList').innerHTML = p.categories.map(c => `
         <div class="flex items-center gap-2 p-2.5 border border-fin-border rounded-2xl flex-wrap">
-            <input type="color" value="${esc(c.hex)}" class="w-8 h-8 rounded-lg cursor-pointer bg-transparent shrink-0" onchange="window.updateCategory('${esc(c.id)}','hex',this.value)">
+            <input type="color" value="${esc(bucketHex(c))}" class="w-8 h-8 rounded-lg cursor-pointer bg-transparent shrink-0" onchange="window.updateCategory('${esc(c.id)}','hex',this.value)">
             <input type="text" value="${esc(c.title)}" class="modal-input !py-2 flex-1 min-w-[110px]" onchange="window.updateCategory('${esc(c.id)}','title',this.value)">
             <input type="number" step="any" value="${Number(c.target) || 0}" class="modal-input !py-2 !w-20" title="Target %" onchange="window.updateCategory('${esc(c.id)}','target',this.value)">
             <select class="modal-input !py-2 !w-auto text-[12px]" title="Counts as" onchange="window.updateCategory('${esc(c.id)}','cls',this.value)">${clsOptions(clsOf(c))}</select>
